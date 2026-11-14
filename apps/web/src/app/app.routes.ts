@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 import { cadastroConcluido, cadastroPendente, exigirLogin, inicioPorPapel, painelLegado, slugDoSalao, soDono, soVisitante } from './core/guards';
+// Tipo só para a guarda de saída: não puxa a página para o bundle principal.
+import type { BotPage } from './features/bot/bot.page';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'painel' },
@@ -128,6 +130,14 @@ export const routes: Routes = [
         canActivate: [soDono, cadastroConcluido],
         title: 'Conversa | Hora H',
         loadComponent: () => import('./features/conversas/conversa.page').then((m) => m.ConversaPage),
+      },
+      {
+        path: 'bot',
+        canActivate: [soDono, cadastroConcluido],
+        // Sai da tela com o rascunho salvo; se não der, segura a saída e oferece "sair sem salvar".
+        canDeactivate: [(pagina: BotPage, _rota, _estado, proxima) => pagina.podeSair(proxima?.url)],
+        title: 'Assistente virtual | Hora H',
+        loadComponent: () => import('./features/bot/bot.page').then((m) => m.BotPage),
       },
       {
         path: 'notificacoes',

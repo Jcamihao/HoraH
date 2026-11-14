@@ -238,6 +238,13 @@
   bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
+// Itens só do menu lateral (desktop) somem da barra de abas do celular
+@media (max-width: 959px) {
+  .tabbar .so-desktop {
+    display: none;
+  }
+}
+
 // A barra de abas, o botão do tema e a barra lateral ficam fora da animação de troca de tela:
 // sem um nome próprio eles entrariam no "instantâneo" da página e deslizariam junto com ela.
 .tabbar {

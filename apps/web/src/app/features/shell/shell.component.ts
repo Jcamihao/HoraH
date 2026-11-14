@@ -12,6 +12,8 @@ interface Aba {
   rotulo: string;
   icone: IconeNome;
   exato?: boolean;
+  /** Só aparece no menu lateral do desktop; no celular a entrada é o cartão em Ajustes. */
+  soDesktop?: boolean;
 }
 
 @Component({
@@ -29,7 +31,7 @@ interface Aba {
         <span class="brand tabbar__marca"><hh-logo [altura]="28" /></span>
         <span class="tabbar__salao">{{ salao.dados()?.nome }}</span>
         @for (aba of abas(); track aba.rotulo) {
-          <a [routerLink]="aba.caminho" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!aba.exato }" #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null">
+          <a [routerLink]="aba.caminho" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!aba.exato }" [class.so-desktop]="!!aba.soDesktop" #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null">
             <hh-icon [nome]="aba.icone" /> {{ aba.rotulo }}
           </a>
         }
@@ -59,6 +61,7 @@ export class ShellComponent {
       { caminho: this.rotas.link(), rotulo: 'Início', icone: 'home', exato: true },
       { caminho: this.rotas.link('agenda'), rotulo: 'Agenda', icone: 'calendar' },
       { caminho: this.rotas.link('conversas'), rotulo: 'Conversas', icone: 'whatsapp' },
+      { caminho: this.rotas.link('bot'), rotulo: 'Assistente', icone: 'bot', soDesktop: true },
       { caminho: this.rotas.link('profissionais'), rotulo: 'Equipe', icone: 'users' },
       { caminho: this.rotas.link('servicos'), rotulo: 'Serviços', icone: 'tag' },
       { caminho: this.rotas.link('configuracoes'), rotulo: 'Ajustes', icone: 'sliders' },

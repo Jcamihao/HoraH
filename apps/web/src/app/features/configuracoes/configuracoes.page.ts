@@ -104,6 +104,9 @@ const PRAZOS: [number, string][] = [[0, 'Até a hora'], [60, '1 hora antes'], [1
           <a class="row row--link" [routerLink]="rotas.link('whatsapp')">
             <span class="row__main"><span class="row__title">WhatsApp</span><span class="row__sub">Confirmação, lembrete e agendamento pelo número do salão.</span></span>
           </a>
+          <a class="row row--link" [routerLink]="rotas.link('bot')">
+            <span class="row__main"><span class="row__title">Assistente virtual</span><span class="row__sub">Mensagens e menus do bot do WhatsApp.</span></span>
+          </a>
           <a class="row row--link" [routerLink]="rotas.link('notificacoes')">
             <span class="row__main"><span class="row__title">Notificações</span><span class="row__sub">Novos agendamentos, cancelamentos e avisos.</span></span>
           </a>
