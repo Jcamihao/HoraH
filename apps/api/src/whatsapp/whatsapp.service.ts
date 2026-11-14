@@ -298,7 +298,7 @@ export class WhatsappService {
     const d = await this.dadosDaMensagem(a);
     return this.enfileirar({
       telefone: a.cliente.whatsapp, texto: textos.lembrete(d), tipo: 'LEMBRETE',
-      chave: `lembrete:${a.id}:${a.inicio.getTime()}`, agendamentoId: a.id, despacharJa,
+      chave, agendamentoId: a.id, despacharJa,
     });
   }
 
