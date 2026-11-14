@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import type { AgendamentoDto, StatusAgendamento } from '@hora-h/shared';
+import type { AgendamentoDto, LembreteManualDto, StatusAgendamento } from '@hora-h/shared';
 import { Api } from '../../core/api';
 import { classeStatus, rotuloConfirmacao, rotuloOrigem, rotuloStatus } from '../../core/agenda';
 import { diaLongo, dataDoInstante, horaDoInstante } from '../../core/datas';
@@ -9,8 +9,8 @@ import { formatarDuracao } from '../../core/horarios';
 import { formatarReais } from '../../core/money';
 import { formatarWhatsapp, linkWhatsapp } from '../../core/whatsapp';
 import { IconComponent } from '../../shared/icon.component';
-import { PainelRotas } from '../../core/painel-rotas';
 import { NavbarComponent } from '../../shared/navbar.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 @Component({
   selector: 'app-agendamento',
@@ -72,6 +72,10 @@ import { NavbarComponent } from '../../shared/navbar.component';
           }
           <button type="button" class="btn btn--block" style="margin-top: 12px" [disabled]="trabalhando()" (click)="copiarLink()"><hh-icon nome="copy" /> Copiar link do cliente</button>
           <p class="group__footer">O link deixa o cliente ver, cancelar ou remarcar o horário sozinho, dentro do prazo do salão.</p>
+          @if (!jaComecou()) {
+            <button type="button" class="btn btn--block" style="margin-top: 12px" [disabled]="trabalhando()" (click)="enviarLembrete()"><hh-icon nome="whatsapp" /> Enviar lembrete agora</button>
+            <p class="group__footer">O lembrete sai na hora pelo WhatsApp do salão. Se o cliente não responder, o horário pode ser cancelado automaticamente, como no lembrete normal.</p>
+          }
 
           <div class="danger-zone">
             <button type="button" class="btn btn--bad btn--block" [disabled]="trabalhando()" (click)="cancelar()">
@@ -179,6 +183,20 @@ export class AgendamentoPage {
     }
     this.confirmandoCancelar.set(false);
     await this.mudar('CANCELADO');
+  }
+
+  protected async enviarLembrete(): Promise<void> {
+    this.trabalhando.set(true);
+    this.erro.set('');
+    this.aviso.set('');
+    try {
+      await this.api.post<LembreteManualDto>(`/agenda/agendamentos/${this.id()}/lembrete`, {});
+      this.aviso.set('Lembrete enviado pelo WhatsApp.');
+    } catch (e) {
+      this.erro.set(mensagemDeErro(e));
+    } finally {
+      this.trabalhando.set(false);
+    }
   }
 
   protected async copiarLink(): Promise<void> {
