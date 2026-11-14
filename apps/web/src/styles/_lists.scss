@@ -24,7 +24,9 @@
   margin-top: 0;
 }
 
-.group__header + .group {
+// O cartão também encosta no rótulo quando está dentro de um <form> logo depois dele (Novo profissional, Novo serviço).
+.group__header + .group,
+.group__header + form > .group:first-child {
   margin-top: 0;
   border-top-left-radius: 0;
   border-top-right-radius: 0;
@@ -728,7 +730,12 @@
 // Colunas das telas de formulário no desktop; no celular tudo empilha
 .cols {
   display: grid;
-  gap: 0 24px;
+  gap: 24px;
+}
+
+// Aviso solto logo acima das colunas: sem isto o cartão cola nele
+.banner + .cols {
+  margin-top: 16px;
 }
 
 .col,
@@ -741,7 +748,7 @@
 @media (min-width: 960px) {
   .cols {
     align-items: start;
-    gap: 0 24px;
+    gap: 24px;
   }
 
   .cols--2 {

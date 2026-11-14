@@ -677,10 +677,33 @@ body:has(.pub) {
     height: 76px;
   }
 
+  // static: o "Voltar" (absolute) se ancora no painel inteiro, não no bloco do nome que fica na base
   .pub-hero .pub-wrap {
+    position: static;
     width: 100%;
     padding: 0;
     margin: 0;
+  }
+
+  // No desktop a ação principal segue o fluxo da coluna, logo abaixo do último campo (no celular fica presa na base)
+  .pub-dock {
+    position: static;
+    padding: 0;
+    background: none;
+  }
+
+  .pub-dock .pub-wrap {
+    width: 100%;
+    padding-inline: 0;
+    margin: 0;
+  }
+
+  .pub-main--dock {
+    padding-bottom: 20px;
+  }
+
+  .pub-dock + .pub-rodape {
+    margin-top: 16px;
   }
 
   .pub-hero--grande,
@@ -711,6 +734,7 @@ body:has(.pub) {
 
   .pub-back {
     position: absolute;
+    z-index: 1;
     top: 40px;
     left: 48px;
   }
