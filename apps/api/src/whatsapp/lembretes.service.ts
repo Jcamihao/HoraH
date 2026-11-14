@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AgendaService } from '../agenda/agenda.service';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -15,6 +15,8 @@ const INCLUIR = {
 const ESPERA_ENTREGA_MS = 2 * 3_600_000;
 /** Um lembrete que devia ter saído há mais que isso não sai mais. */
 const VALIDADE_LEMBRETE_MS = 6 * 3_600_000;
+/** Depois de um lembrete (manual ou automático) sair, o botão "Enviar lembrete agora" espera este tempo. */
+const ESPERA_ENTRE_LEMBRETES_MS = 5 * 60_000;
 
 /**
  * Lembrete de 24 h, confirmação e cancelamento automático (spec seção 6). Cada método roda no contexto de um
@@ -81,6 +83,30 @@ export class LembretesService {
       await this.whatsapp.enviarCancelamentoAutomatico(a, false);
     }
     return cancelados;
+  }
+
+  /**
+   * Botão "Enviar lembrete agora" do painel. `profissionalId` null = dono (qualquer agendamento); senão, só o
+   * próprio agendamento do profissional (outro vira 404). Valida na ordem e lança o erro que o painel mostra.
+   */
+  async enviarManual(agendamentoId: string, profissionalId: string | null, agora = new Date()): Promise<void> {
+    const a = await this.agenda.obterAgendamento(agendamentoId, profissionalId);
+    if (a.status !== 'AGENDADO') throw new ConflictException('Só dá para lembrar um agendamento que ainda está agendado.');
+    if (a.inicio <= agora) throw new ConflictException('Esse horário já começou.');
+    const conexao = await this.prisma.db.conexaoWhatsapp.findFirst();
+    if (conexao?.status !== 'CONECTADA') throw new ConflictException('O WhatsApp do salão não está conectado.');
+    const recente = await this.prisma.db.mensagemLog.findFirst({
+      where: { tipo: 'LEMBRETE', direcao: 'ENVIADA', agendamentoId: a.id, createdAt: { gte: new Date(agora.getTime() - ESPERA_ENTRE_LEMBRETES_MS) } },
+      select: { id: true },
+    });
+    if (recente) {
+      throw new HttpException('Um lembrete acabou de ser enviado. Espere alguns minutos para enviar de novo.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    if (!(await this.whatsapp.enviarLembrete(a, true, `lembrete-manual:${a.id}:${a.inicio.getTime()}:${agora.getTime()}`))) {
+      throw new ConflictException('O WhatsApp do salão não está conectado.');
+    }
+    // Só grava se ainda não havia lembrete: o job automático não manda outro logo depois.
+    await this.prisma.db.agendamento.updateMany({ where: { id: a.id, lembreteEnviadoEm: null }, data: { lembreteEnviadoEm: agora } });
   }
 
   /** Lembrete que não foi entregue (ou falhou): não cancela, só avisa o dono no painel e por e-mail, uma vez. */

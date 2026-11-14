@@ -293,7 +293,8 @@ export class WhatsappService {
     });
   }
 
-  async enviarLembrete(a: AgendamentoParaMensagem, despacharJa = true): Promise<boolean> {
+  /** `chave` só muda no botão "Enviar lembrete agora" do painel: única por envio, para não bater na do lembrete de 24 h. */
+  async enviarLembrete(a: AgendamentoParaMensagem, despacharJa = true, chave = `lembrete:${a.id}:${a.inicio.getTime()}`): Promise<boolean> {
     const d = await this.dadosDaMensagem(a);
     return this.enfileirar({
       telefone: a.cliente.whatsapp, texto: textos.lembrete(d), tipo: 'LEMBRETE',

@@ -228,3 +228,9 @@ export interface QrWhatsappDto {
   /** Imagem PNG (data URL) do QR code, só enquanto aguarda a leitura. */
   qrImagem: string | null;
 }
+
+/** Resposta de `POST agenda/agendamentos/:id/lembrete`: o lembrete manual foi para a fila e sai na hora. */
+export interface LembreteManualDto {
+  enfileirado: true;
+}
+
