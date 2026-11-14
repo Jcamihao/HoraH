@@ -118,6 +118,18 @@ export const routes: Routes = [
         loadComponent: () => import('./features/whatsapp/whatsapp.page').then((m) => m.WhatsappPage),
       },
       {
+        path: 'conversas',
+        canActivate: [soDono, cadastroConcluido],
+        title: 'Conversas | Hora H',
+        loadComponent: () => import('./features/conversas/conversas.page').then((m) => m.ConversasPage),
+      },
+      {
+        path: 'conversas/:telefone',
+        canActivate: [soDono, cadastroConcluido],
+        title: 'Conversa | Hora H',
+        loadComponent: () => import('./features/conversas/conversa.page').then((m) => m.ConversaPage),
+      },
+      {
         path: 'notificacoes',
         canActivate: [soDono, cadastroConcluido],
         title: 'Notificações | Hora H',

@@ -58,6 +58,7 @@ export class ShellComponent {
     return [
       { caminho: this.rotas.link(), rotulo: 'Início', icone: 'home', exato: true },
       { caminho: this.rotas.link('agenda'), rotulo: 'Agenda', icone: 'calendar' },
+      { caminho: this.rotas.link('conversas'), rotulo: 'Conversas', icone: 'whatsapp' },
       { caminho: this.rotas.link('profissionais'), rotulo: 'Equipe', icone: 'users' },
       { caminho: this.rotas.link('servicos'), rotulo: 'Serviços', icone: 'tag' },
       { caminho: this.rotas.link('configuracoes'), rotulo: 'Ajustes', icone: 'sliders' },

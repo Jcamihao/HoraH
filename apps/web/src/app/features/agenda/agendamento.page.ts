@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { AgendamentoDto, LembreteManualDto, StatusAgendamento } from '@hora-h/shared';
 import { Api } from '../../core/api';
 import { classeStatus, rotuloConfirmacao, rotuloOrigem, rotuloStatus } from '../../core/agenda';
@@ -7,14 +8,15 @@ import { mensagemDeErro } from '../../core/errors';
 import { EstabelecimentoStore } from '../../core/estabelecimento.store';
 import { formatarDuracao } from '../../core/horarios';
 import { formatarReais } from '../../core/money';
-import { formatarWhatsapp, linkWhatsapp } from '../../core/whatsapp';
+import { AuthStore } from '../../core/auth.store';
+import { formatarWhatsapp, linkWhatsapp, normalizarWhatsapp } from '../../core/whatsapp';
 import { IconComponent } from '../../shared/icon.component';
 import { NavbarComponent } from '../../shared/navbar.component';
 import { PainelRotas } from '../../core/painel-rotas';
 
 @Component({
   selector: 'app-agendamento',
-  imports: [IconComponent, NavbarComponent],
+  imports: [IconComponent, NavbarComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <hh-navbar [voltar]="rotas.url('agenda')" rotulo="Agenda" [titulo]="ag()?.cliente?.nome ?? ''" />
@@ -39,10 +41,17 @@ import { PainelRotas } from '../../core/painel-rotas';
         <p class="group__header">Cliente</p>
         <div class="group">
           <div class="row"><span class="row__main"><span class="row__title">Nome</span></span><span class="row__detail">{{ a.cliente.nome }}</span></div>
-          <a class="row row--link" [href]="whatsapp(a)" target="_blank" rel="noopener noreferrer">
-            <span class="row__main"><span class="row__title">WhatsApp</span><span class="row__sub">Abrir conversa</span></span>
-            <span class="row__detail">{{ telefone(a) }}</span>
-          </a>
+          @if (ehDono()) {
+            <a class="row row--link" [routerLink]="rotas.link('conversas', canonico(a))" [state]="{ nome: a.cliente.nome }">
+              <span class="row__main"><span class="row__title">WhatsApp</span><span class="row__sub">Abrir conversa</span></span>
+              <span class="row__detail">{{ telefone(a) }}</span>
+            </a>
+          } @else {
+            <a class="row row--link" [href]="whatsapp(a)" target="_blank" rel="noopener noreferrer">
+              <span class="row__main"><span class="row__title">WhatsApp</span><span class="row__sub">Abrir conversa</span></span>
+              <span class="row__detail">{{ telefone(a) }}</span>
+            </a>
+          }
         </div>
 
         </div><div class="col">
@@ -103,6 +112,7 @@ export class AgendamentoPage {
   protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly salaoStore = inject(EstabelecimentoStore);
+  private readonly auth = inject(AuthStore);
 
   readonly id = input.required<string>();
 
@@ -134,6 +144,11 @@ export class AgendamentoPage {
 
   protected hora(iso: string): string {
     return horaDoInstante(iso, this.fuso());
+  }
+  /** Dono abre a conversa dentro do app; profissional segue para o WhatsApp (wa.me). */
+  protected readonly ehDono = this.auth.ehDono;
+  protected canonico(a: AgendamentoDto): string {
+    return normalizarWhatsapp(a.cliente.whatsapp) ?? a.cliente.whatsapp;
   }
   protected whatsapp(a: AgendamentoDto): string {
     return linkWhatsapp(a.cliente.whatsapp);
