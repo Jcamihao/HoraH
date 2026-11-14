@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Papel, type SessaoResposta, type UsuarioLogado } from '@hora-h/shared';
+import { EstabelecimentoStore } from './estabelecimento.store';
 
 /**
  * Sessão no navegador. O access token vive só na memória (some ao recarregar a página);
@@ -12,6 +13,7 @@ import { Papel, type SessaoResposta, type UsuarioLogado } from '@hora-h/shared';
 export class AuthStore {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly salao = inject(EstabelecimentoStore);
 
   private token: string | null = null;
   private renovando: Promise<boolean> | null = null;
@@ -99,12 +101,15 @@ export class AuthStore {
   }
 
   private aplicar(r: SessaoResposta): void {
+    // Outro salão entrou na mesma aba: o salão em cache é de quem saiu e o slug do endereço sairia errado.
+    if (this.salao.dados()?.id !== r.usuario.estabelecimentoId) this.salao.limpar();
     this.token = r.accessToken;
     this.usuario.set(r.usuario);
     this.marcarSessao(true);
   }
 
   private limpar(): void {
+    this.salao.limpar();
     this.token = null;
     this.usuario.set(null);
     this.marcarSessao(false);

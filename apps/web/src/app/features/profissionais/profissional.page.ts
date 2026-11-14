@@ -8,6 +8,7 @@ import { HorarioEditorComponent } from '../../shared/horario-editor.component';
 import { IconComponent } from '../../shared/icon.component';
 import { NavbarComponent } from '../../shared/navbar.component';
 import { PrecoCampoComponent } from '../../shared/preco-campo.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 interface Item {
   faz: boolean;
@@ -19,7 +20,7 @@ interface Item {
   imports: [HorarioEditorComponent, IconComponent, NavbarComponent, PrecoCampoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hh-navbar voltar="/painel/profissionais" rotulo="Equipe" [titulo]="prof()?.nome ?? ''" />
+    <hh-navbar [voltar]="rotas.url('profissionais')" rotulo="Equipe" [titulo]="prof()?.nome ?? ''" />
     <main class="page page--tabbed">
       @if (carregando()) {
         <div class="skeleton" style="margin-top: 24px" aria-busy="true"></div>
@@ -118,6 +119,7 @@ interface Item {
   `,
 })
 export class ProfissionalPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
 
@@ -183,7 +185,7 @@ export class ProfissionalPage {
   }
 
   protected voltar(): void {
-    void this.router.navigate(['/painel/profissionais']);
+    void this.router.navigate(this.rotas.link('profissionais'));
   }
 
   protected salvarNome(): Promise<void> {

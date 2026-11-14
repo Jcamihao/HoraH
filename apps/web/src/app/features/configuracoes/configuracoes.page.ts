@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { slugificar, validarSlug, type EstabelecimentoDto, type FaixaHorario } from '@hora-h/shared';
 import { Api } from '../../core/api';
 import { AuthStore } from '../../core/auth.store';
@@ -9,6 +9,7 @@ import { EstabelecimentoStore } from '../../core/estabelecimento.store';
 import { SemanaCampos, faixasParaSemana, semanaParaFaixas } from '../../core/horarios';
 import { HorarioEditorComponent } from '../../shared/horario-editor.component';
 import { NavbarComponent } from '../../shared/navbar.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 const FUSOS: [string, string][] = [
   ['America/Sao_Paulo', 'Brasília (São Paulo, Rio, BH)'],
@@ -100,17 +101,17 @@ const PRAZOS: [number, string][] = [[0, 'Até a hora'], [60, '1 hora antes'], [1
 
         <p class="group__header">Canais</p>
         <div class="group">
-          <a class="row row--link" routerLink="/painel/whatsapp">
+          <a class="row row--link" [routerLink]="rotas.link('whatsapp')">
             <span class="row__main"><span class="row__title">WhatsApp</span><span class="row__sub">Confirmação, lembrete e agendamento pelo número do salão.</span></span>
           </a>
-          <a class="row row--link" routerLink="/painel/notificacoes">
+          <a class="row row--link" [routerLink]="rotas.link('notificacoes')">
             <span class="row__main"><span class="row__title">Notificações</span><span class="row__sub">Novos agendamentos, cancelamentos e avisos.</span></span>
           </a>
         </div>
 
         <p class="group__header">Plano</p>
         <div class="group">
-          <a class="row row--link" routerLink="/painel/assinatura">
+          <a class="row row--link" [routerLink]="rotas.link('assinatura')">
             <span class="row__main"><span class="row__title">Assinatura</span><span class="row__sub">Plano, cobranças e forma de pagamento.</span></span>
             <span class="row__detail">{{ situacaoPlano() }}</span>
           </a>
@@ -127,8 +128,10 @@ const PRAZOS: [number, string][] = [[0, 'Até a hora'], [60, '1 hora antes'], [1
   `,
 })
 export class ConfiguracoesPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly store = inject(EstabelecimentoStore);
+  private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly auth = inject(AuthStore);
 
@@ -187,8 +190,11 @@ export class ConfiguracoesPage {
     if (this.form.invalid || this.slugErro()) return;
     const v = this.form.getRawValue();
     await this.executar('Salão e regras salvos.', async () => {
+      const slugAntes = this.store.dados()?.slug;
       const e = await this.api.patch<EstabelecimentoDto>('/estabelecimento', { ...v, nome: v.nome.trim(), slug: slugificar(v.slug) === v.slug ? v.slug : v.slug.trim().toLowerCase() });
       this.store.definir(e);
+      // Slug mudou: o endereço do painel passa a ser o novo (sem depender do guard para corrigir).
+      if (e.slug !== slugAntes) await this.router.navigate(this.rotas.link('configuracoes'), { replaceUrl: true });
     });
   }
 

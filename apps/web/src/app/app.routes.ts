@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { cadastroConcluido, cadastroPendente, exigirLogin, inicioPorPapel, soDono, soVisitante } from './core/guards';
+import { cadastroConcluido, cadastroPendente, exigirLogin, inicioPorPapel, painelLegado, slugDoSalao, soDono, soVisitante } from './core/guards';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'painel' },
@@ -20,9 +20,22 @@ export const routes: Routes = [
     title: 'Convite | Hora H',
     loadComponent: () => import('./features/auth/convite.page').then((m) => m.ConvitePage),
   },
+  // Links antigos /painel/... (e-mails, app instalado, favoritos): o guard leva para /<slug>/painel/... com o slug do salão.
   {
     path: 'painel',
-    canActivate: [exigirLogin],
+    canActivate: [exigirLogin, painelLegado],
+        // Com o guard devolvendo UrlTree a rota nunca renderiza; só renderiza se o salão não carregar.
+    children: [
+      {
+        path: '**',
+        title: 'Painel | Hora H',
+        loadComponent: () => import('./features/shell/painel-indisponivel.page').then((m) => m.PainelIndisponivelPage),
+      },
+    ],
+  },
+  {
+    path: ':slug/painel',
+    canActivate: [exigirLogin, slugDoSalao],
     loadComponent: () => import('./features/shell/shell.component').then((m) => m.ShellComponent),
     children: [
       {

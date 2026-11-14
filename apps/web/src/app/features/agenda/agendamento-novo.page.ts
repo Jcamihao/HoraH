@@ -13,13 +13,14 @@ import { mascaraWhatsapp, whatsappValido } from '../../core/whatsapp';
 import { CampoDataComponent } from '../../shared/campo-nativo.component';
 import { IconComponent } from '../../shared/icon.component';
 import { NavbarComponent } from '../../shared/navbar.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 @Component({
   selector: 'app-agendamento-novo',
   imports: [IconComponent, NavbarComponent, CampoDataComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hh-navbar voltar="/painel/agenda" rotulo="Agenda" titulo="Novo agendamento" />
+    <hh-navbar [voltar]="rotas.url('agenda')" rotulo="Agenda" titulo="Novo agendamento" />
     <main class="page page--dock">
       <h1 class="large-title">Novo agendamento</h1>
       <p class="large-sub">Para quem ligou, chegou ou chamou em outro canal.</p>
@@ -95,6 +96,7 @@ import { NavbarComponent } from '../../shared/navbar.component';
   `,
 })
 export class AgendamentoNovoPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
@@ -193,7 +195,7 @@ export class AgendamentoNovoPage {
       // A agenda abre no dia do novo agendamento, para o dono ver que entrou.
       this.estado.modo.set('dia');
       this.estado.data.set(this.data());
-      await this.router.navigate(['/painel/agenda', criado.id]);
+      await this.router.navigate(this.rotas.link('agenda', criado.id));
     } catch (e) {
       this.erro.set(mensagemDeErro(e));
       // Outro agendamento pode ter ocupado o horário: atualiza a lista.

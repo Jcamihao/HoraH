@@ -19,13 +19,13 @@ import { NavbarComponent } from '../../shared/navbar.component';
 
       @if (erro()) { <p class="banner banner--bad" style="margin-top: 16px" role="alert">{{ erro() }}</p> }
 
-      <div class="cols cols--2"><div class="col">
+      <div class="cols cols--2" style="margin-top: 24px"><div class="col">
       @if (carregando()) {
-        <div class="stack" style="margin-top: 24px" aria-busy="true"><div class="skeleton"></div><div class="skeleton"></div></div>
+        <div class="stack" aria-busy="true"><div class="skeleton"></div><div class="skeleton"></div></div>
       } @else if (!lista().length && !erro()) {
         <div class="empty"><h2>Nenhum serviço ainda</h2><p>Adicione o primeiro abaixo.</p></div>
       } @else {
-        <div class="group" style="margin-top: 24px">
+        <div class="group">
           @for (s of lista(); track s.id) {
             @if (editandoId() === s.id) {
               <form class="row" style="flex-direction: column; align-items: stretch" [formGroup]="formEdicao" (ngSubmit)="salvarEdicao(s.id)">

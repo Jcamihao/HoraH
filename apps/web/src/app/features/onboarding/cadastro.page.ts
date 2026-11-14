@@ -13,6 +13,7 @@ import { IconComponent } from '../../shared/icon.component';
 import { LogoComponent } from '../../shared/logo.component';
 import { NavbarComponent } from '../../shared/navbar.component';
 import { PrecoCampoComponent } from '../../shared/preco-campo.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 const ETAPAS = [
   { id: 'salao', nome: 'Salão', titulo: 'Seu salão', sub: 'Confira o nome e o fuso horário.' },
@@ -57,7 +58,7 @@ type Rascunho = Record<string, Record<string, Item>>;
         @for (e of etapas; track e.id; let i = $index) {
           <li [class.onb-lado__atual]="i === indice()" [class.onb-lado__feito]="i < indice()">
             @if (i < indice()) {
-              <a [routerLink]="['/painel/cadastro', e.id]"><span class="onb-lado__n">{{ i + 1 }}</span>{{ e.nome }}</a>
+              <a [routerLink]="rotas.link('cadastro', e.id)"><span class="onb-lado__n">{{ i + 1 }}</span>{{ e.nome }}</a>
             } @else {
               <span class="onb-lado__item" [attr.aria-current]="i === indice() ? 'step' : null"><span class="onb-lado__n">{{ i + 1 }}</span>{{ e.nome }}</span>
             }
@@ -66,7 +67,7 @@ type Rascunho = Record<string, Record<string, Item>>;
       </ol>
     </aside>
     <div class="onb__corpo">
-    <hh-navbar [voltar]="indice() > 0 ? ['/painel/cadastro', etapas[indice() - 1].id] : null" [rotulo]="indice() > 0 ? etapas[indice() - 1].nome : ''" [titulo]="etapa().titulo" />
+    <hh-navbar [voltar]="indice() > 0 ? rotas.url('cadastro', etapas[indice() - 1].id) : null" [rotulo]="indice() > 0 ? etapas[indice() - 1].nome : ''" [titulo]="etapa().titulo" />
 
     <main class="page page--dock page--narrow">
       <p class="progress-label">Etapa {{ indice() + 1 }} de {{ etapas.length }}</p>
@@ -204,6 +205,7 @@ type Rascunho = Record<string, Record<string, Item>>;
   `,
 })
 export class CadastroPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
@@ -263,7 +265,7 @@ export class CadastroPage {
     // Sem etapa na URL, abre na primeira que ainda está incompleta.
     effect(() => {
       if (this.carregando() || this.etapaParam()) return;
-      untracked(() => void this.router.navigate(['/painel/cadastro', this.primeiraIncompleta()], { replaceUrl: true }));
+      untracked(() => void this.router.navigate(this.rotas.link('cadastro', this.primeiraIncompleta()), { replaceUrl: true }));
     });
   }
 
@@ -385,12 +387,12 @@ export class CadastroPage {
         case 'whatsapp': {
           const e = await this.api.post<EstabelecimentoDto>('/estabelecimento/onboarding/concluir');
           this.salaoStore.definir(e);
-          await this.router.navigateByUrl('/painel');
+          await this.router.navigateByUrl(this.rotas.url());
           return;
         }
       }
       const proxima = ETAPAS[this.indice() + 1];
-      if (proxima) await this.router.navigate(['/painel/cadastro', proxima.id]);
+      if (proxima) await this.router.navigate(this.rotas.link('cadastro', proxima.id));
     });
   }
 

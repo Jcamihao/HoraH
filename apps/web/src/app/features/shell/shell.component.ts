@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthStore } from '../../core/auth.store';
+import { PainelRotas } from '../../core/painel-rotas';
 import { EstabelecimentoStore } from '../../core/estabelecimento.store';
 import { AssinaturaAvisoComponent } from '../../shared/assinatura-aviso.component';
 import { IconComponent, IconeNome } from '../../shared/icon.component';
 import { LogoComponent } from '../../shared/logo.component';
 
 interface Aba {
-  caminho: string;
+  caminho: (string | number)[];
   rotulo: string;
   icone: IconeNome;
   exato?: boolean;
@@ -27,7 +28,7 @@ interface Aba {
       <nav class="tabbar" aria-label="Principal">
         <span class="brand tabbar__marca"><hh-logo [altura]="28" /></span>
         <span class="tabbar__salao">{{ salao.dados()?.nome }}</span>
-        @for (aba of abas(); track aba.caminho) {
+        @for (aba of abas(); track aba.rotulo) {
           <a [routerLink]="aba.caminho" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!aba.exato }" #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null">
             <hh-icon [nome]="aba.icone" /> {{ aba.rotulo }}
           </a>
@@ -43,22 +44,23 @@ interface Aba {
 export class ShellComponent {
   protected readonly auth = inject(AuthStore);
   protected readonly salao = inject(EstabelecimentoStore);
+  protected readonly rotas = inject(PainelRotas);
 
   protected readonly abas = computed<Aba[]>(() => {
     if (!this.auth.ehDono()) {
       return [
-        { caminho: '/painel/agenda', rotulo: 'Agenda', icone: 'calendar' },
-        { caminho: '/painel/meu-perfil', rotulo: 'Meu perfil', icone: 'person', exato: true },
+        { caminho: this.rotas.link('agenda'), rotulo: 'Agenda', icone: 'calendar' },
+        { caminho: this.rotas.link('meu-perfil'), rotulo: 'Meu perfil', icone: 'person', exato: true },
       ];
     }
     // Durante o passo a passo a navegação some: o caminho é um só.
     if (!this.salao.cadastroConcluido()) return [];
     return [
-      { caminho: '/painel', rotulo: 'Início', icone: 'home', exato: true },
-      { caminho: '/painel/agenda', rotulo: 'Agenda', icone: 'calendar' },
-      { caminho: '/painel/profissionais', rotulo: 'Equipe', icone: 'users' },
-      { caminho: '/painel/servicos', rotulo: 'Serviços', icone: 'tag' },
-      { caminho: '/painel/configuracoes', rotulo: 'Ajustes', icone: 'sliders' },
+      { caminho: this.rotas.link(), rotulo: 'Início', icone: 'home', exato: true },
+      { caminho: this.rotas.link('agenda'), rotulo: 'Agenda', icone: 'calendar' },
+      { caminho: this.rotas.link('profissionais'), rotulo: 'Equipe', icone: 'users' },
+      { caminho: this.rotas.link('servicos'), rotulo: 'Serviços', icone: 'tag' },
+      { caminho: this.rotas.link('configuracoes'), rotulo: 'Ajustes', icone: 'sliders' },
     ];
   });
 }

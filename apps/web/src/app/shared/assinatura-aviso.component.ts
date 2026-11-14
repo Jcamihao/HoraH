@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink } from '@angular/router';
 import { dataBRDoInstante, diasAte } from '../core/datas';
 import { EstabelecimentoStore } from '../core/estabelecimento.store';
+import { PainelRotas } from '../core/painel-rotas';
 
 /**
  * Faixa no topo do painel do dono quando a assinatura pede atenção. Não aparece no teste com folga nem em dia:
@@ -15,12 +16,13 @@ import { EstabelecimentoStore } from '../core/estabelecimento.store';
     @if (aviso(); as a) {
       <div class="avisobar" [class]="'avisobar avisobar--' + a.tom" role="status">
         <p>{{ a.texto }}</p>
-        <a [routerLink]="['/painel/assinatura']">{{ a.acao }}</a>
+        <a [routerLink]="rotas.link('assinatura')">{{ a.acao }}</a>
       </div>
     }
   `,
 })
 export class AssinaturaAvisoComponent {
+  protected readonly rotas = inject(PainelRotas);
   private readonly salao = inject(EstabelecimentoStore).dados;
 
   protected readonly aviso = computed(() => {

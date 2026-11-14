@@ -8,6 +8,7 @@ import { faixaMuda, mensagemDeErro } from '../../core/errors';
 import { resumoSemana } from '../../core/horarios';
 import { IconComponent } from '../../shared/icon.component';
 import { NavbarComponent } from '../../shared/navbar.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 @Component({
   selector: 'app-profissionais',
@@ -21,18 +22,18 @@ import { NavbarComponent } from '../../shared/navbar.component';
 
       @if (erro()) { <p class="banner banner--bad" style="margin-top: 16px" role="alert">{{ erro() }}</p> }
 
-      <div class="cols cols--2"><div class="col">
+      <div class="cols cols--2" style="margin-top: 24px"><div class="col">
       @if (carregando()) {
-        <div class="stack" style="margin-top: 24px" aria-busy="true"><div class="skeleton"></div><div class="skeleton"></div></div>
+        <div class="stack" aria-busy="true"><div class="skeleton"></div><div class="skeleton"></div></div>
       } @else if (!lista().length && !erro()) {
         <div class="empty">
           <h2>Nenhum profissional ainda</h2>
           <p>Adicione quem atende no salão para definir horários e preços.</p>
         </div>
       } @else {
-        <div class="group" style="margin-top: 24px">
+        <div class="group">
           @for (p of lista(); track p.id) {
-            <a class="row row--link" [routerLink]="['/painel/profissionais', p.id]">
+            <a class="row row--link" [routerLink]="rotas.link('profissionais', p.id)">
               <span class="row__main">
                 <span class="row__title">{{ p.nome }}</span>
                 <span class="row__sub">{{ resumo(p) }}</span>
@@ -77,6 +78,7 @@ import { NavbarComponent } from '../../shared/navbar.component';
   `,
 })
 export class ProfissionaisPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthStore);
@@ -118,7 +120,7 @@ export class ProfissionaisPage {
         nome: v.nome.trim(), vincularAoDono: v.euTambem || undefined, confirmarFaixa: confirmouFaixa || undefined,
       });
       if (v.euTambem) this.auth.definirProfissional(novo.id);
-      await this.router.navigate(['/painel/profissionais', novo.id]);
+      await this.router.navigate(this.rotas.link('profissionais', novo.id));
     } catch (e) {
       const faixa = faixaMuda(e);
       if (faixa) this.faixaAviso.set(faixa);

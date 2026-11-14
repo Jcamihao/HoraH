@@ -8,6 +8,7 @@ import { EstabelecimentoStore } from '../../core/estabelecimento.store';
 import { formatarReais } from '../../core/money';
 import { IconComponent } from '../../shared/icon.component';
 import { NavbarComponent } from '../../shared/navbar.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 const SITUACAO: Record<string, { rotulo: string; classe: string }> = {
   TESTE: { rotulo: 'Teste grátis', classe: '' },
@@ -30,7 +31,7 @@ const COBRANCA: Record<string, { rotulo: string; classe: string }> = {
   imports: [IconComponent, NavbarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hh-navbar voltar="/painel/configuracoes" rotulo="Ajustes" titulo="Assinatura" />
+    <hh-navbar [voltar]="rotas.url('configuracoes')" rotulo="Ajustes" titulo="Assinatura" />
     <main class="page page--tabbed">
       <h1 class="large-title">Assinatura</h1>
       <p class="large-sub">{{ subtitulo() }}</p>
@@ -130,6 +131,7 @@ const COBRANCA: Record<string, { rotulo: string; classe: string }> = {
   `,
 })
 export class AssinaturaPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly salaoStore = inject(EstabelecimentoStore);
 

@@ -6,6 +6,7 @@ import { mensagemDeErro } from '../../core/errors';
 import { EstabelecimentoStore } from '../../core/estabelecimento.store';
 import { mascaraWhatsapp, whatsappValido } from '../../core/whatsapp';
 import { NavbarComponent } from '../../shared/navbar.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 const SITUACAO: Record<string, { rotulo: string; classe: string }> = {
   CONECTADA: { rotulo: 'Conectado', classe: 'badge--ok' },
@@ -18,7 +19,7 @@ const SITUACAO: Record<string, { rotulo: string; classe: string }> = {
   imports: [NavbarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hh-navbar voltar="/painel/configuracoes" rotulo="Ajustes" titulo="WhatsApp" />
+    <hh-navbar [voltar]="rotas.url('configuracoes')" rotulo="Ajustes" titulo="WhatsApp" />
     <main class="page page--wide page--tabbed">
       <h1 class="large-title">WhatsApp</h1>
       <p class="large-sub">Confirmação, lembrete e agendamento pelo número do salão.</p>
@@ -103,6 +104,7 @@ const SITUACAO: Record<string, { rotulo: string; classe: string }> = {
   `,
 })
 export class WhatsappPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly salaoStore = inject(EstabelecimentoStore);
 

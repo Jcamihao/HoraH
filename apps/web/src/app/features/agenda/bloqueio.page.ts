@@ -10,13 +10,14 @@ import { EstabelecimentoStore } from '../../core/estabelecimento.store';
 import { CampoDataComponent, CampoHoraComponent } from '../../shared/campo-nativo.component';
 import { IconComponent } from '../../shared/icon.component';
 import { NavbarComponent } from '../../shared/navbar.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 @Component({
   selector: 'app-bloqueio',
   imports: [IconComponent, NavbarComponent, CampoDataComponent, CampoHoraComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hh-navbar voltar="/painel/agenda" rotulo="Agenda" titulo="Bloquear horário" />
+    <hh-navbar [voltar]="rotas.url('agenda')" rotulo="Agenda" titulo="Bloquear horário" />
     <main class="page page--dock">
       <h1 class="large-title">Bloquear horário</h1>
       <p class="large-sub">Folga, almoço extra, consulta. O cliente não vê esses horários para marcar.</p>
@@ -84,6 +85,7 @@ import { NavbarComponent } from '../../shared/navbar.component';
   `,
 })
 export class BloqueioPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
@@ -167,7 +169,7 @@ export class BloqueioPage {
       );
       this.estado.modo.set('dia');
       this.estado.data.set(this.de());
-      await this.router.navigate(['/painel/agenda']);
+      await this.router.navigate(this.rotas.link('agenda'));
     } catch (e) {
       this.erro.set(mensagemDeErro(e));
     } finally {

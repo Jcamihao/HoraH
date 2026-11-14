@@ -9,6 +9,7 @@ import { formatarDuracao } from '../../core/horarios';
 import { formatarReais } from '../../core/money';
 import { formatarWhatsapp, linkWhatsapp } from '../../core/whatsapp';
 import { IconComponent } from '../../shared/icon.component';
+import { PainelRotas } from '../../core/painel-rotas';
 import { NavbarComponent } from '../../shared/navbar.component';
 
 @Component({
@@ -16,7 +17,7 @@ import { NavbarComponent } from '../../shared/navbar.component';
   imports: [IconComponent, NavbarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hh-navbar voltar="/painel/agenda" rotulo="Agenda" [titulo]="ag()?.cliente?.nome ?? ''" />
+    <hh-navbar [voltar]="rotas.url('agenda')" rotulo="Agenda" [titulo]="ag()?.cliente?.nome ?? ''" />
     <main class="page page--tabbed">
       @if (carregando()) {
         <div class="skeleton" style="margin-top: 24px" aria-busy="true"></div>
@@ -95,6 +96,7 @@ import { NavbarComponent } from '../../shared/navbar.component';
   `,
 })
 export class AgendamentoPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly salaoStore = inject(EstabelecimentoStore);
 

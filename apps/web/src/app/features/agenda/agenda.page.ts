@@ -14,6 +14,7 @@ import { mensagemDeErro } from '../../core/errors';
 import { EstabelecimentoStore } from '../../core/estabelecimento.store';
 import { IconComponent } from '../../shared/icon.component';
 import { NavbarComponent } from '../../shared/navbar.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 type Item =
   | { tipo: 'agendamento'; chave: string; hora: string; ag: AgendamentoDto }
@@ -98,7 +99,7 @@ const PROXIMO = { dia: 'Próximo dia', semana: 'Próxima semana', mes: 'Próximo
           <button type="button" class="btn btn--small" (click)="irParaHoje()">Voltar para hoje</button>
         }
         @if (!restrito()) {
-          <a class="btn btn--filled btn--mais" routerLink="/painel/agenda/novo">Marcar horário</a>
+          <a class="btn btn--filled btn--mais" [routerLink]="rotas.link('agenda', 'novo')">Marcar horário</a>
         }
       </div>
 
@@ -125,7 +126,7 @@ const PROXIMO = { dia: 'Próximo dia', semana: 'Próxima semana', mes: 'Próximo
                   @if (item.tipo === 'agendamento') {
                     @let a = item.ag;
                     @let selo = seloDe(a);
-                    <a class="reuniao" [class.reuniao--cancelada]="a.status === 'CANCELADO'" [routerLink]="['/painel/agenda', a.id]">
+                    <a class="reuniao" [class.reuniao--cancelada]="a.status === 'CANCELADO'" [routerLink]="rotas.link('agenda', a.id)">
                       <span class="reuniao__hora">{{ item.hora }}<small><span class="sr-only">até </span>{{ hora(a.fim) }}</small></span>
                       <span class="reuniao__corpo">
                         <span class="row__title">{{ a.cliente.nome }}</span>
@@ -156,7 +157,7 @@ const PROXIMO = { dia: 'Próximo dia', semana: 'Próxima semana', mes: 'Próximo
           <aside class="cartao-folgas">
             <p class="kicker">Folgas</p>
             <p>Folga, almoço extra ou consulta: o cliente não vê esses horários.</p>
-            <a class="btn" routerLink="/painel/agenda/bloquear">Bloquear horário</a>
+            <a class="btn" [routerLink]="rotas.link('agenda', 'bloquear')">Bloquear horário</a>
           </aside>
         }
         </div>
@@ -173,7 +174,7 @@ const PROXIMO = { dia: 'Próximo dia', semana: 'Próxima semana', mes: 'Próximo
               <span class="semana__ponto" [class.semana__ponto--on]="col.ocupado" aria-hidden="true"></span>
               @for (chip of col.chips; track chip.hora) {
                 @if (chip.ags.length === 1) {
-                  <a class="chip-hora" [routerLink]="['/painel/agenda', chip.ags[0].id]" [attr.aria-label]="rotuloDoChip(chip)">{{ horaCheiaTexto(chip.hora) }}</a>
+                  <a class="chip-hora" [routerLink]="rotas.link('agenda', chip.ags[0].id)" [attr.aria-label]="rotuloDoChip(chip)">{{ horaCheiaTexto(chip.hora) }}</a>
                 } @else if (chip.ags.length > 1) {
                   <button type="button" class="chip-hora" [attr.aria-label]="rotuloDoChip(chip)" (click)="abrirDia(col.dia)">{{ horaCheiaTexto(chip.hora) }}</button>
                 }
@@ -213,13 +214,14 @@ const PROXIMO = { dia: 'Próximo dia', semana: 'Próxima semana', mes: 'Próximo
         <aside class="cartao-folgas cartao-folgas--solto">
           <p class="kicker">Folgas</p>
           <p>Folga, almoço extra ou consulta: o cliente não vê esses horários.</p>
-          <a class="btn" routerLink="/painel/agenda/bloquear">Bloquear horário</a>
+          <a class="btn" [routerLink]="rotas.link('agenda', 'bloquear')">Bloquear horário</a>
         </aside>
       }
     </main>
   `,
 })
 export class AgendaPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly auth = inject(AuthStore);
   private readonly salaoStore = inject(EstabelecimentoStore);

@@ -7,6 +7,7 @@ import { hojeNoFuso } from '../../core/datas';
 import { mensagemDeErro } from '../../core/errors';
 import { IconComponent } from '../../shared/icon.component';
 import { NavbarComponent } from '../../shared/navbar.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 @Component({
   selector: 'app-inicio',
@@ -26,12 +27,12 @@ import { NavbarComponent } from '../../shared/navbar.component';
             <span class="tag-escura">Teste grátis</span>
             <strong>{{ diasDeTeste() === 0 ? 'Último dia' : diasDeTeste() === 1 ? 'Falta 1 dia' : 'Faltam ' + diasDeTeste() + ' dias' }}</strong>
           </div>
-          <a class="btn btn--dark btn--seta" routerLink="/painel/assinatura">Assinar</a>
+          <a class="btn btn--dark btn--seta" [routerLink]="rotas.link('assinatura')">Assinar</a>
         </div>
       }
 
       <div class="cards">
-        <a class="hero" routerLink="/painel/agenda">
+        <a class="hero" [routerLink]="rotas.link('agenda')">
           <span class="kicker">Hoje</span>
           <span class="hero__linha">
             <span><small>Agenda</small><strong>{{ resumoHoje() }}</strong></span>
@@ -41,15 +42,15 @@ import { NavbarComponent } from '../../shared/navbar.component';
 
         <section class="card">
           <p class="kicker">Seu salão</p>
-          <a class="row row--link" routerLink="/painel/profissionais">
+          <a class="row row--link" [routerLink]="rotas.link('profissionais')">
             <span class="row__main"><span class="row__title">Equipe</span></span>
             <span class="row__detail soft">{{ carregando() ? '…' : erro() ? '—' : ativosProf() }}</span>
           </a>
-          <a class="row row--link" routerLink="/painel/servicos">
+          <a class="row row--link" [routerLink]="rotas.link('servicos')">
             <span class="row__main"><span class="row__title">Serviços</span></span>
             <span class="row__detail soft">{{ carregando() ? '…' : erro() ? '—' : ativosServ() }}</span>
           </a>
-          <a class="row row--link" routerLink="/painel/configuracoes">
+          <a class="row row--link" [routerLink]="rotas.link('configuracoes')">
             <span class="row__main"><span class="row__title">Horário e regras</span></span>
           </a>
         </section>
@@ -58,13 +59,13 @@ import { NavbarComponent } from '../../shared/navbar.component';
           <section class="card">
             <p class="kicker kicker--atencao">Atenção</p>
             @if (naoLidas() > 0) {
-              <a class="row row--link" routerLink="/painel/notificacoes">
+              <a class="row row--link" [routerLink]="rotas.link('notificacoes')">
                 <span class="row__main"><span class="row__title">Notificações</span><span class="row__sub">{{ naoLidas() === 1 ? '1 aviso novo' : naoLidas() + ' avisos novos' }}</span></span>
                 <span class="dot-count">{{ naoLidas() }}</span>
               </a>
             }
             @if (whatsappDesligado()) {
-              <a class="row row--link" routerLink="/painel/whatsapp">
+              <a class="row row--link" [routerLink]="rotas.link('whatsapp')">
                 <span class="row__main"><span class="row__title">Conectar o WhatsApp</span><span class="row__sub">Confirmação e lembrete automáticos.</span></span>
               </a>
             }
@@ -87,6 +88,7 @@ import { NavbarComponent } from '../../shared/navbar.component';
   `,
 })
 export class InicioPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly store = inject(EstabelecimentoStore);
 

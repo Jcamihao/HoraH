@@ -6,6 +6,7 @@ import { dataBRDoInstante, horaDoInstante } from '../../core/datas';
 import { mensagemDeErro } from '../../core/errors';
 import { EstabelecimentoStore } from '../../core/estabelecimento.store';
 import { NavbarComponent } from '../../shared/navbar.component';
+import { PainelRotas } from '../../core/painel-rotas';
 
 const ROTULO: Record<TipoNotificacao, { texto: string; classe: string }> = {
   novo_agendamento: { texto: 'Novo', classe: 'badge--ok' },
@@ -20,7 +21,7 @@ const ROTULO: Record<TipoNotificacao, { texto: string; classe: string }> = {
   imports: [NavbarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hh-navbar voltar="/painel" rotulo="Início" titulo="Notificações" />
+    <hh-navbar [voltar]="rotas.url()" rotulo="Início" titulo="Notificações" />
     <main class="page page--tabbed">
       <h1 class="large-title">Notificações</h1>
       <p class="large-sub">O que aconteceu na sua agenda.</p>
@@ -51,6 +52,7 @@ const ROTULO: Record<TipoNotificacao, { texto: string; classe: string }> = {
   `,
 })
 export class NotificacoesPage {
+  protected readonly rotas = inject(PainelRotas);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
   private readonly salaoStore = inject(EstabelecimentoStore);
@@ -90,9 +92,9 @@ export class NotificacoesPage {
       void this.api.post(`/notificacoes/${n.id}/lida`).catch(() => undefined);
     }
     if (n.agendamentoId) {
-      await this.router.navigate(['/painel/agenda', n.agendamentoId]);
+      await this.router.navigate(this.rotas.link('agenda', n.agendamentoId));
     } else if (n.tipo === 'whatsapp_caiu') {
-      await this.router.navigate(['/painel/whatsapp']);
+      await this.router.navigate(this.rotas.link('whatsapp'));
     }
   }
 
