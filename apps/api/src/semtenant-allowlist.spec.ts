@@ -15,7 +15,9 @@ const PERMITIDOS_SEM_TENANT = [
   'health/health.controller.ts',
   'prisma/prisma.service.ts',  // define o cliente
 ];
-const PERMITIDOS_SQL_CRU = ['health/health.controller.ts'];
+// conversas.service.ts: contador de não lidas (agregado com join em conversas_lidas, que o cliente escopado não expressa).
+// O SQL filtra "estabelecimentoId" do tenant explicitamente; não usa semTenant.
+const PERMITIDOS_SQL_CRU = ['health/health.controller.ts', 'conversas/conversas.service.ts'];
 
 function arquivos(dir: string): string[] {
   return readdirSync(dir).flatMap((nome) => {

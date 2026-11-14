@@ -10,6 +10,7 @@ import { TenantContext } from '../common/tenant-context';
 import type { Env } from '../config/env';
 import { comTenant, PrismaService } from '../prisma/prisma.service';
 import { BotService } from './bot.service';
+import { situacaoDoAtendimento } from './humano-ativo';
 import { LembretesService } from './lembretes.service';
 import { estadoDoWaAkg } from './waakg.provider';
 import { WhatsappService } from './whatsapp.service';
@@ -95,6 +96,10 @@ export class WhatsappWebhookController {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return; // mesma mensagem entregue duas vezes
       throw e;
     }
+    // Dono falou com ele há pouco ou o cliente pediu atendente (nó atendente): o bot fica quieto, exceto pela resposta que confirma ou
+    // cancela um lembrete pendente. A mensagem já ficou registrada acima em qualquer caso.
+    const humano = !!(await situacaoDoAtendimento(this.prisma, [telefone])).get(telefone)?.ateEm;
+    if (humano && !(await this.bot.deveReceberDuranteAtendimentoHumano(telefone, texto))) return;
     await this.bot.receber(telefone, texto);
   }
 

@@ -149,7 +149,7 @@ export class WhatsappService {
    * enfileira nada. Devolve se enfileirou.
    */
   async enfileirar(o: {
-    telefone: string; texto: string; tipo: 'CONFIRMACAO' | 'LEMBRETE' | 'CANCELAMENTO_AUTOMATICO' | 'BOT';
+    telefone: string; texto: string; tipo: 'CONFIRMACAO' | 'LEMBRETE' | 'CANCELAMENTO_AUTOMATICO' | 'BOT' | 'MANUAL';
     chave?: string; agendamentoId?: string; enviarApartirDe?: Date;
     /** Falso quando quem chama vai despachar logo em seguida (o job): evita dois despachos ao mesmo tempo. */
     despacharJa?: boolean;

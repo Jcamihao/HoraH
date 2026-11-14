@@ -35,6 +35,8 @@ interface Resposta {
 }
 
 const sem = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  /** Nó "atendente": o cliente pediu uma pessoa (grava atendenteSolicitadoEm). */
+  pedidoAtendente?: boolean;
 const SIM = new Set(['1', 'sim', 's', 'confirmo', 'confirmar', 'ok']);
 const NAO = new Set(['2', 'nao', 'n', 'cancelar', 'cancela']);
 
@@ -73,13 +75,20 @@ export class BotService {
     }
     await this.prisma.db.conversaBot.upsert({
       where: { estabelecimentoId_telefone: { estabelecimentoId: this.tenant.atual()!, telefone } },
-      create: comTenant({ telefone, estado: resposta.estado, dados: resposta.dados as object, atualizadaEm: agora }),
-      update: { estado: resposta.estado, dados: resposta.dados as object, atualizadaEm: agora },
+      create: comTenant({ telefone, estado: resposta.estado, dados: resposta.dados as object, atualizadaEm: agora, ...pedido }),
+      update: { estado: resposta.estado, dados: resposta.dados as object, atualizadaEm: agora, ...pedido },
     });
     if (resposta.texto) await this.whatsapp.responder(telefone, resposta.texto);
   }
 
-  private async decidir(telefone: string, texto: string, bruto: string, estado: Estado, dados: Dados, agora: Date): Promise<Resposta> {
+  /** Durante atendimento humano, só `1` ou `2` podem confirmar ou cancelar um lembrete pendente. */
+  async deveReceberDuranteAtendimentoHumano(telefone: string, textoBruto: string, agora = new Date()): Promise<boolean> {
+    const { estado } = await this.estadoDaConversa(telefone, agora);
+    const texto = sem(textoBruto);
+    return (texto === '1' || texto === '2') && !!(await this.lembreteParaResposta(telefone, texto, estado, agora));
+  }
+
+  private async decidir(telefone: string, texto: string, bruto: string, estado: Estado, dados: Dados, agora: Date, fluxo: Fluxo): Promise<Resposta> {
     const salao = await this.agenda.salao();
     const menu = (prefixo = ''): Resposta => ({
       texto: `${prefixo}Olá! Sou o assistente de agendamento de ${salao.nome}. Responda com o número da opção:\n\n1) Agendar\n2) Meus agendamentos`,
@@ -89,6 +98,7 @@ export class BotService {
     if (['menu', 'inicio', 'comecar', 'recomecar'].includes(texto)) return menu();
 
     // Resposta ao lembrete ("1" confirma, "2" cancela) vale antes do menu, mas nunca no meio de um agendamento.
+    const pedido = resposta.pedidoAtendente ? { atendenteSolicitadoEm: agora } : {};
     if (estado === 'MENU' && (SIM.has(texto) || NAO.has(texto))) {
       const lembrado = await this.agendamentoComLembrete(telefone, agora);
       if (lembrado) return this.responderLembrete(lembrado.id, SIM.has(texto), salao);

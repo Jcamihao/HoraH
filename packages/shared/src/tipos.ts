@@ -234,3 +234,51 @@ export interface LembreteManualDto {
   enfileirado: true;
 }
 
+/** Uma conversa de WhatsApp do salão (mensagens agrupadas por telefone). `GET /api/conversas`. */
+export interface ConversaResumoDto {
+  /** Forma canônica, ex. "5511999998888". */
+  telefone: string;
+  /** Nome do cliente se o telefone bater com um cliente do salão. */
+  nome: string | null;
+  /** Texto da última mensagem, cortado em 120 caracteres. */
+  ultimaMensagem: string;
+  /** ISO: enviadaEm ?? createdAt da última mensagem. */
+  ultimaEm: string;
+  ultimaDirecao: 'ENVIADA' | 'RECEBIDA';
+  /** O dono falou com ele nas últimas 4 h (ou pediu atendente): o bot está calado. */
+  humanoAtivo: boolean;
+  /** Mensagens recebidas depois da última leitura do dono nesta conversa. */
+  naoLidas: number;
+  /** O cliente pediu atendente e o dono ainda não respondeu. */
+  atendentePendente: boolean;
+}
+
+/** Contador da pílula "Conversas". `GET /api/conversas/nao-lidas`. */
+export interface NaoLidasDto {
+  /** Mensagens recebidas não lidas, de todas as conversas do salão. */
+  total: number;
+  /** Quantas conversas têm pedido de atendente sem resposta do dono. */
+  atendentePendente: number;
+  /** ISO da mensagem recebida mais recente do salão (cursor: só cresce). */
+  ultimaEntradaEm: string | null;
+  /** ISO do pedido de atendente mais recente do salão (cursor: só cresce). */
+  ultimoPedidoEm: string | null;
+}
+
+/** Uma mensagem do histórico de conversa. `GET /api/conversas/:telefone`. */
+export interface MensagemChatDto {
+  id: string;
+  direcao: 'ENVIADA' | 'RECEBIDA';
+  tipo: 'CONFIRMACAO' | 'LEMBRETE' | 'CANCELAMENTO_AUTOMATICO' | 'BOT' | 'MANUAL';
+  texto: string;
+  status: 'NA_FILA' | 'ENVIADA' | 'ENTREGUE' | 'LIDA' | 'FALHOU';
+  /** ISO: enviadaEm ?? createdAt. */
+  em: string;
+  erro: string | null;
+}
+
+/** Estado do atendimento humano para um cliente. */
+export interface BotConversaDto {
+  humanoAtivo: boolean;
+  ateEm: string | null;
+}

@@ -6,6 +6,7 @@ import { AgendaModule } from './agenda/agenda.module';
 import { AcessoGuard } from './assinatura/acesso.guard';
 import { AssinaturaModule } from './assinatura/assinatura.module';
 import { AuthModule } from './auth/auth.module';
+import { ConversasModule } from './conversas/conversas.module';
 import { JwtAuthGuard } from './common/jwt-auth.guard';
 import { RolesGuard } from './common/roles.guard';
 import { TenantMiddleware } from './common/tenant.middleware';
@@ -54,6 +55,7 @@ import { ServicosModule } from './servicos/servicos.module';
     AssinaturaModule,
     NotificacoesModule,
     WhatsappModule,
+    ConversasModule,
     RotinasModule,
   ],
   controllers: [HealthController],

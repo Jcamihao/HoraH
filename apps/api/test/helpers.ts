@@ -48,7 +48,7 @@ export async function subirApp(env: Record<string, string> = {}): Promise<Ambien
 
 export async function limparBanco(prisma: PrismaService): Promise<void> {
   await prisma.semTenant.$executeRawUnsafe(
-    `TRUNCATE TABLE refresh_tokens, convites, mensagens_log, notificacoes, conversas_bot, conexoes_whatsapp, agendamentos, bloqueios, clientes, cobrancas, asaas_eventos, avisos_email, horarios_trabalho, horarios_funcionamento,
+    `TRUNCATE TABLE refresh_tokens, convites, mensagens_log, notificacoes, conversas_bot, conversas_lidas, conexoes_whatsapp, agendamentos, bloqueios, clientes, cobrancas, asaas_eventos, avisos_email, horarios_trabalho, horarios_funcionamento,
      profissional_servicos, servicos, profissionais, usuarios, assinaturas, estabelecimentos CASCADE`,
   );
 }

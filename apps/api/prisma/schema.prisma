@@ -74,6 +74,8 @@ enum TipoMensagem {
   LEMBRETE
   CANCELAMENTO_AUTOMATICO
   BOT
+  /// Mensagem escrita pelo dono na tela de conversas. Enquanto houver uma, o bot fica calado para o cliente (4 h).
+  MANUAL
 }
 
 /// NA_FILA: ainda não saiu. ENVIADA/ENTREGUE/LIDA: o que o WhatsApp confirmou. FALHOU: desistimos depois das tentativas.
@@ -125,6 +127,7 @@ model Estabelecimento {
   mensagens            MensagemLog[]
   notificacoes         Notificacao[]
   conversasBot         ConversaBot[]
+  conversasLidas       ConversaLida[]
 
   @@map("estabelecimentos")
 }
@@ -517,9 +520,26 @@ model ConversaBot {
   estado            String
   dados             Json     @default("{}")
   atualizadaEm      DateTime @default(now()) @db.Timestamptz(3)
+  botRetomadoEm     DateTime? @db.Timestamptz(3)
+  /// Quando o cliente pediu atendente (nó "atendente" do fluxo). Até 4 h depois, ou até o dono responder, o bot fica calado.
+  atendenteSolicitadoEm DateTime? @db.Timestamptz(3)
 
   estabelecimento   Estabelecimento @relation(fields: [estabelecimentoId], references: [id], onDelete: Cascade)
 
   @@unique([estabelecimentoId, telefone])
   @@map("conversas_bot")
+}
+
+
+/// Até quando o dono leu a conversa: mensagens RECEBIDA com createdAt depois disso contam como não lidas.
+model ConversaLida {
+  id                String           @id @default(uuid()) @db.Uuid
+  estabelecimentoId String           @db.Uuid
+  telefone          String
+  lidaEm            DateTime         @db.Timestamptz(3)
+
+  estabelecimento   Estabelecimento @relation(fields: [estabelecimentoId], references: [id], onDelete: Cascade)
+
+  @@unique([estabelecimentoId, telefone])
+  @@map("conversas_lidas")
 }
