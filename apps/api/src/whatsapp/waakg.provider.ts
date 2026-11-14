@@ -3,6 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env';
 import { EstadoDaSessao, SituacaoDaSessao, WhatsAppProvider, WhatsappErro } from './whatsapp.provider';
 
+/** O WA-AKG em desenvolvimento compila cada rota na primeira chamada; a conexão faz cinco chamadas seguidas. */
+const TEMPO_LIMITE_MS = 45_000;
+
 /** Eventos que o Hora H usa. Qualquer outro evento do WA-AKG (grupos, contatos, stories) nem sai de lá. */
 export const EVENTOS_ASSINADOS = ['message.received', 'message.status', 'connection.update'];
 const NOME_WEBHOOK = 'hora-h';
@@ -31,24 +34,24 @@ export class WaAkgProvider implements WhatsAppProvider {
     }
     // O bot do WA-AKG responderia sozinho às mensagens: quem conversa com o cliente é o bot do Hora H.
     await this.chamar('POST', `/sessions/${sessaoId}/bot-config`, { enabled: false });
-    await this.registrarWebhook(sessaoId);
+    await this.criarWebhookSeAusente(sessaoId);
     const estado = existente?.data?.status as string | undefined;
     if (estado !== 'CONNECTED' && estado !== 'SCAN_QR') await this.chamar('POST', `/sessions/${sessaoId}/start`, {});
   }
 
-  private async registrarWebhook(sessaoId: string): Promise<void> {
-    const url = this.config.get('WAAKG_WEBHOOK_URL', { infer: true });
-    const secret = this.config.get('WAAKG_WEBHOOK_SECRET', { infer: true });
+  /**
+   * Em desenvolvimento o `scripts/dev.mjs` é a autoridade da URL pública: ele atualiza todos os
+   * webhooks existentes depois de criar o Quick Tunnel. A ConfigService desta API pode estar em
+   * memória com a URL da execução anterior; portanto, reconectar pelo painel nunca pode sobrescrever
+   * um webhook já existente com essa URL velha. A API só cria o webhook da sessão nova.
+   */
+  private async criarWebhookSeAusente(sessaoId: string): Promise<void> {
     const lista = await this.chamar('GET', `/webhooks/${sessaoId}`);
     const nossos = ((lista?.data ?? []) as { id: string; name: string; url: string; isActive: boolean }[]).filter((w) => w.name === NOME_WEBHOOK);
-    const corpo = { name: NOME_WEBHOOK, url, secret, events: EVENTOS_ASSINADOS, isActive: true };
-    if (!nossos.length) {
-      await this.chamar('POST', `/webhooks/${sessaoId}`, corpo);
-      return;
-    }
-    // Mantém um só e sempre com a URL e o segredo atuais (se mudarem no deploy, a próxima conexão corrige).
-    await this.chamar('PUT', `/webhooks/${sessaoId}/${nossos[0].id}`, corpo);
-    for (const extra of nossos.slice(1)) await this.chamar('DELETE', `/webhooks/${sessaoId}/${extra.id}`, undefined, [404]);
+    if (nossos.length) return;
+    const url = this.config.get('WAAKG_WEBHOOK_URL', { infer: true });
+    const secret = this.config.get('WAAKG_WEBHOOK_SECRET', { infer: true });
+    await this.chamar('POST', `/webhooks/${sessaoId}`, { name: NOME_WEBHOOK, url, secret, events: EVENTOS_ASSINADOS, isActive: true });
   }
 
   async situacao(sessaoId: string): Promise<SituacaoDaSessao> {
@@ -76,7 +79,15 @@ export class WaAkgProvider implements WhatsAppProvider {
   }
 
   async enviarTexto(sessaoId: string, telefone: string, texto: string): Promise<{ mensagemId: string }> {
-    const jid = encodeURIComponent(`${telefone}@s.whatsapp.net`);
+    // Alguns celulares brasileiros antigos ainda aparecem no WhatsApp sem o nono dígito. O telefone canônico
+    // do Hora H é ótimo para cadastro, mas só o WA-AKG sabe qual JID o WhatsApp aceita neste momento.
+    const consulta = await this.chamar('POST', `/chat/${sessaoId}/check`, { numbers: [telefone] });
+    const resultado = consulta?.data?.results?.[0];
+    const jidReal = typeof resultado?.jid === 'string' ? resultado.jid : null;
+    if (!resultado?.exists || !jidReal || !/^\d+(?::\d+)?@s\.whatsapp\.net$/.test(jidReal)) {
+      throw new WhatsappErro('O número não foi encontrado no WhatsApp.');
+    }
+    const jid = encodeURIComponent(jidReal);
     const r = await this.chamar('POST', `/messages/${sessaoId}/${jid}/send`, { message: { text: texto } });
     const id = r?.data?.key?.id as string | undefined;
     if (!id) throw new WhatsappErro('O WhatsApp não devolveu o id da mensagem enviada.');
@@ -92,9 +103,11 @@ export class WaAkgProvider implements WhatsAppProvider {
         method: metodo,
         headers: { 'content-type': 'application/json', 'x-api-key': this.config.get('WAAKG_API_KEY', { infer: true }) },
         body: corpo === undefined ? undefined : JSON.stringify(corpo),
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
       });
     } catch (e) {
+      // sem resposta (WA-AKG fora do ar ou lento demais): registra o motivo, senão o dono só vê "tente de novo"
+      this.logger.warn(`WA-AKG ${metodo} ${caminho} sem resposta: ${(e as Error).message}`);
       throw new WhatsappErro(`Não consegui falar com o WhatsApp: ${(e as Error).message}`);
     }
     const texto = await res.text();

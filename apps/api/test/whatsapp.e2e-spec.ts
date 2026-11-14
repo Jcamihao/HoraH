@@ -84,15 +84,20 @@ describe('WhatsApp: conexão e confirmação imediata', () => {
       }
     });
 
-    it('conectar de novo não duplica sessão nem webhook; a URL e o segredo atuais valem', async () => {
+    it('conectar de novo não duplica nem sobrescreve o webhook que o orquestrador já renovou', async () => {
       const s = await montarSalao(env);
       await env.http().post('/api/whatsapp/conectar').set(s.h).expect(200);
-      fake.sessoes.get(idSessao(s))!.webhooks[0].secret = 'segredo-antigo';
+      const webhook = fake.sessoes.get(idSessao(s))!.webhooks[0];
+      webhook.url = 'https://tunel-atual.exemplo.com/api/webhooks/whatsapp';
+      webhook.secret = 'segredo-do-tunel-atual';
       await env.http().post('/api/whatsapp/conectar').set(s.h).expect(200);
       const sessao = fake.sessoes.get(idSessao(s))!;
       expect(fake.chamadas.filter((c) => c.metodo === 'POST' && c.caminho === '/sessions' && c.corpo.sessionId === idSessao(s))).toHaveLength(1);
       expect(sessao.webhooks).toHaveLength(1);
-      expect(sessao.webhooks[0].secret).toBe(SEGREDO_WEBHOOK);
+      expect(sessao.webhooks[0]).toMatchObject({
+        url: 'https://tunel-atual.exemplo.com/api/webhooks/whatsapp', secret: 'segredo-do-tunel-atual',
+      });
+      expect(fake.chamadas.filter((c) => c.metodo === 'PUT' && c.caminho.startsWith(`/webhooks/${idSessao(s)}/`))).toHaveLength(0);
     });
 
     it('cada salão tem a própria sessão: o de um nunca aparece no outro', async () => {
@@ -204,6 +209,20 @@ describe('WhatsApp: conexão e confirmação imediata', () => {
       }).expect(201);
       await esperar(() => fake.envios.length >= 1);
       expect(fake.envios[0].jid).toBe('5511988887777@s.whatsapp.net');
+    });
+
+    it('envia ao JID devolvido pelo WhatsApp quando ele diverge do telefone canônico', async () => {
+      const s = await montarSalao(env);
+      await ligar(s);
+      const telefoneCanonico = '5511988887777';
+      const jidLegado = '551188887777@s.whatsapp.net';
+      fake.jidsResolvidos.set(telefoneCanonico, jidLegado);
+      await env.http().post('/api/agenda/agendamentos').set(s.h).send({
+        profissionalId: s.profId, servicoId: s.servicoId, inicio: instante(s.fuso, diaFuturo(s.fuso, 4, 2), '11:00'), nome: 'Número Legado', whatsapp: '11988887777',
+      }).expect(201);
+      await esperar(() => fake.envios.length >= 1);
+      expect(fake.envios[0].jid).toBe(jidLegado);
+      expect(fake.chamadas.some((c) => c.metodo === 'POST' && c.caminho === `/chat/${idSessao(s)}/check` && c.corpo?.numbers?.[0] === telefoneCanonico)).toBe(true);
     });
 
     it('remarcar manda a confirmação do novo horário', async () => {

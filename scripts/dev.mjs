@@ -1,6 +1,6 @@
 // Sobe tudo para desenvolver, na ordem certa, num terminal só: banco, WA-AKG (WhatsApp), túnel público,
 // API e site. Também liga as peças entre si: acha (ou cria) a chave de API do WA-AKG, descobre o endereço
-// do túnel e grava tudo em apps/api/.env antes de subir a API.
+// do túnel, renova os webhooks Hora H já cadastrados e grava tudo em apps/api/.env antes de subir a API.
 // Uso: npm run dev   (Ctrl+C para tudo)
 //
 // Variáveis opcionais: WAAKG_DIR (pasta do WA-AKG, padrão ../wa-akg), TUNEL=0 (não subir o túnel).
@@ -20,6 +20,8 @@ const TUNEL_ATIVO = process.env.TUNEL !== '0';
 const METRICAS_TUNEL = 20241;
 const PORTAS_OBRIGATORIAS = { banco: 5440, api: 3000, site: 4200 };
 const COR = { banco: '36', 'wa-akg': '32', túnel: '34', api: '33', site: '35' };
+const NOME_WEBHOOK_HORAH = 'hora-h';
+const EVENTOS_WEBHOOK_HORAH = ['message.received', 'message.status', 'connection.update'];
 
 const passo = (msg) => console.log(`\n\x1b[1m▶ ${msg}\x1b[0m`);
 const ok = (msg) => console.log(`\x1b[32m✔ ${msg}\x1b[0m`);
@@ -164,6 +166,83 @@ process.on('unhandledRejection', (e) => {
 });
 
 // ---- WhatsApp: chave de API do WA-AKG (acha a existente ou cria)
+// O WA-AKG em desenvolvimento compila cada rota na primeira chamada (alguns segundos cada). Chama uma vez as rotas
+// que o Hora H usa, com um id de mentira, para o primeiro "Conectar WhatsApp" não estourar o tempo limite.
+async function aquecerWaakg(porta, chave) {
+  const rotas = ['sessions', 'sessions/aquecimento', 'sessions/aquecimento/bot-config', 'sessions/aquecimento/qr', 'sessions/aquecimento/start', 'webhooks/aquecimento', 'webhooks/aquecimento/x', 'messages/aquecimento/x/send'];
+  passo('Aquecendo as rotas do WA-AKG (primeira chamada compila cada uma)');
+  for (const r of rotas) {
+    try {
+      await fetch(`http://127.0.0.1:${porta}/api/${r}`, { headers: { 'x-api-key': chave }, signal: AbortSignal.timeout(60_000) });
+    } catch {}
+  }
+  ok('WA-AKG aquecido');
+}
+
+/**
+ * Quick Tunnels trocam de hostname a cada reinício. As sessões já conectadas não passam por
+ * `garantirSessao`, então o WA-AKG manteria o webhook no hostname morto até alguém reconectar o QR.
+ * Atualizamos apenas webhooks chamados `hora-h`: outros usos do WA-AKG não são tocados.
+ */
+async function renovarWebhooksHoraH({ porta, chave }, url, segredo) {
+  const base = `http://127.0.0.1:${porta}/api`;
+  const chamar = async (metodo, caminho, corpo) => {
+    const resposta = await fetch(`${base}${caminho}`, {
+      method: metodo,
+      headers: { 'content-type': 'application/json', 'x-api-key': chave },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      signal: AbortSignal.timeout(45_000),
+    });
+    const json = await resposta.json().catch(() => ({}));
+    if (!resposta.ok || json?.status === false) throw new Error(json?.message || `WA-AKG respondeu ${resposta.status}`);
+    return json;
+  };
+
+  const sessoes = (await chamar('GET', '/sessions')).data;
+  let atualizados = 0;
+  for (const sessao of Array.isArray(sessoes) ? sessoes : []) {
+    const sessionId = sessao?.sessionId;
+    if (typeof sessionId !== 'string') continue;
+    const lista = await chamar('GET', `/webhooks/${encodeURIComponent(sessionId)}`);
+    const webhooks = Array.isArray(lista.data) ? lista.data : [];
+    for (const webhook of webhooks.filter((item) => item?.name === NOME_WEBHOOK_HORAH)) {
+      await chamar('PUT', `/webhooks/${encodeURIComponent(sessionId)}/${encodeURIComponent(webhook.id)}`, {
+        name: NOME_WEBHOOK_HORAH,
+        url,
+        secret: segredo,
+        events: EVENTOS_WEBHOOK_HORAH,
+        isActive: true,
+      });
+      atualizados += 1;
+    }
+  }
+  ok(atualizados ? `${atualizados} webhook(s) Hora H renovado(s) para o túnel atual` : 'Nenhum webhook Hora H existente para renovar');
+}
+
+/**
+ * O hostname do Quick Tunnel aparece no processo local antes de propagar para o resolvedor DNS do
+ * WA-AKG. Só chamamos isto depois de a rota pública da API responder; se o resolvedor do WA-AKG ainda
+ * estiver atrasado, repetimos sem precisar de QR, reconexão manual ou URL antiga.
+ */
+async function renovarWebhooksHoraHComRetentativas(waakg, url, segredo) {
+  const tentativas = 10;
+  let ultimoErro;
+  for (let tentativa = 1; tentativa <= tentativas; tentativa++) {
+    try {
+      await renovarWebhooksHoraH(waakg, url, segredo);
+      return true;
+    } catch (e) {
+      ultimoErro = e;
+      if (tentativa < tentativas) {
+        aviso(`Webhook Hora H aguardando propagação do túnel (${tentativa}/${tentativas}): ${e.message}`);
+        await dormir(3000);
+      }
+    }
+  }
+  aviso(`Não consegui renovar os webhooks Hora H após ${tentativas} tentativas: ${ultimoErro.message}`);
+  return false;
+}
+
 function chaveDoWaakg() {
   const script = `
     const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();const c=require('crypto');
@@ -261,6 +340,7 @@ if (!temWaakg) {
         if (k.criada) ok(`Chave de API criada para ${k.email} no WA-AKG${k.senha ? ` (usuário novo, senha: ${k.senha})` : ''}`);
         else ok('Chave de API do WA-AKG encontrada');
         waakg = { porta: portaWaakg, chave: k.key };
+        await aquecerWaakg(portaWaakg, k.key);
       }
     }
   }
@@ -282,18 +362,21 @@ if (waakg) {
 }
 
 // ---- liga as peças no .env da API (antes de subir a API)
+let webhookHoraH = null;
 if (waakg && tunelHost) {
   const atual = lerEnv(envApi);
   const segredo = atual.WAAKG_WEBHOOK_SECRET && atual.WAAKG_WEBHOOK_SECRET.length >= 32 && atual.WAAKG_WEBHOOK_SECRET !== waakg.chave
     ? atual.WAAKG_WEBHOOK_SECRET
     : randomBytes(32).toString('hex');
+  const webhookUrl = `https://${tunelHost}/api/webhooks/whatsapp`;
   gravarEnv(envApi, {
     WAAKG_URL: `http://127.0.0.1:${waakg.porta}`,
     WAAKG_API_KEY: waakg.chave,
     WAAKG_WEBHOOK_SECRET: segredo,
-    WAAKG_WEBHOOK_URL: `https://${tunelHost}/api/webhooks/whatsapp`,
+    WAAKG_WEBHOOK_URL: webhookUrl,
   });
   ok('apps/api/.env atualizado com as 4 variáveis do WhatsApp');
+  webhookHoraH = { url: webhookUrl, segredo };
 } else {
   // sem as quatro juntas a API não sobe: deixa todas vazias
   const atual = lerEnv(envApi);
@@ -309,7 +392,11 @@ const site = iniciar('site', 'npm', ['run', 'dev:web'], { quandoPronto: /Local:\
 await comLimite(Promise.all([api.pronto, site.pronto]), 240_000, 'A API e o site');
 
 let tunelOk = null;
-if (waakg && tunelHost) tunelOk = await esperarHttp(`https://${tunelHost}/api/health`, 20);
+if (waakg && tunelHost) {
+  tunelOk = await esperarHttp(`https://${tunelHost}/api/health`, 20);
+  if (tunelOk && webhookHoraH) await renovarWebhooksHoraHComRetentativas(waakg, webhookHoraH.url, webhookHoraH.segredo);
+  else if (webhookHoraH) aviso('O túnel não respondeu a tempo; webhook Hora H será renovado na próxima subida.');
+}
 
 console.log('');
 ok('Tudo no ar');

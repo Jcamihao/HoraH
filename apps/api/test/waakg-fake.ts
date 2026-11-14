@@ -28,6 +28,8 @@ export interface EnvioFake {
 export class WaAkgFake {
   sessoes = new Map<string, SessaoFake>();
   envios: EnvioFake[] = [];
+  /** Mapeia um telefone canônico ao JID que o WhatsApp realmente aceita (ex.: número antigo sem o nono dígito). */
+  jidsResolvidos = new Map<string, string>();
   chamadas: { metodo: string; caminho: string; corpo: any }[] = [];
   /** Quantos envios devem falhar com 503 (sessão fora do ar). */
   falhasDeEnvio = 0;
@@ -123,6 +125,22 @@ export class WaAkgFake {
         s.webhooks = s.webhooks.filter((x) => x.id !== m![2]);
         return enviar(200, { status: true });
       }
+    }
+    m = /^\/chat\/([^/]+)\/check$/.exec(caminho);
+    if (m && metodo === 'POST') {
+      const s = this.sessoes.get(m[1]);
+      if (!s || s.status !== 'CONNECTED') return erro(503, 'Session not ready');
+      const numeros = Array.isArray(corpo?.numbers) ? corpo.numbers : [];
+      return enviar(200, {
+        status: true,
+        data: {
+          results: numeros.map((numero: string) => ({
+            number: numero,
+            exists: true,
+            jid: this.jidsResolvidos.get(numero) ?? `${numero}@s.whatsapp.net`,
+          })),
+        },
+      });
     }
     m = /^\/messages\/([^/]+)\/([^/]+)\/send$/.exec(caminho);
     if (m && metodo === 'POST') {
