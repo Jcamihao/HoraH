@@ -27,6 +27,7 @@ const CAMPO_TENANT: Record<string, string> = {
   Notificacao: 'estabelecimentoId',
   ConversaBot: 'estabelecimentoId',
   ConversaLida: 'estabelecimentoId',
+  FluxoBot: 'estabelecimentoId',
 };
 
 const LEITURA_E_ALTERACAO_EM_MASSA = new Set([

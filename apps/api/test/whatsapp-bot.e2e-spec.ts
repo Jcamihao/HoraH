@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import { FLUXO_PADRAO, type Fluxo, type NoMenu } from '@hora-h/shared';
 import { MemoryTransport } from '../src/mail/mail.transport';
 import { EXPIRA_CONVERSA_MS } from '../src/whatsapp/bot.service';
 import { WaAkgFake } from './waakg-fake';
@@ -58,6 +59,19 @@ describe('WhatsApp: bot de agendamento (menu guiado)', () => {
     if (!linha) throw new Error(`Opção "${rotulo}" não está em:\n${lista}`);
     return linha.split(')')[0];
   };
+
+  const fluxoComEndereco = (): Fluxo => {
+    const fluxo = structuredClone(FLUXO_PADRAO);
+    const menu = fluxo.nos.find((n): n is NoMenu => n.id === fluxo.inicio && n.tipo === 'menu')!;
+    menu.opcoes.push({ rotulo: 'Endereço', destino: 'endereco' });
+    fluxo.nos.push({ id: 'endereco', tipo: 'mensagem', x: 380, y: 420, texto: 'Rua do Fluxo, 42', destino: null });
+    return fluxo;
+  };
+
+  async function publicarFluxo(s: SalaoPronto, fluxo: Fluxo): Promise<void> {
+    await env.http().put('/api/bot/fluxo').set(s.h).send(fluxo).expect(200);
+    await env.http().post('/api/bot/fluxo/publicar').set(s.h).expect(200);
+  }
 
   /** Faz o fluxo inteiro "agendar" até o resumo. Devolve a mensagem do resumo. */
   async function atéOResumo(s: SalaoPronto, tel: string, nome?: string, hhmm = '10:00') {
@@ -298,6 +312,85 @@ describe('WhatsApp: bot de agendamento (menu guiado)', () => {
       await enviarWebhookWa(env, 'message.received', idSessao(s), { from: `${novoCliente()}@s.whatsapp.net`, type: 'TEXT', content: 'oi' }).expect(200);
       await new Promise((r) => setTimeout(r, 100));
       expect(fake.envios).toHaveLength(0);
+    });
+  });
+
+  describe('fluxo publicado', () => {
+    it('usa opção e mensagem livres publicadas; rascunho não altera o que o cliente recebe', async () => {
+      const s = await salaoLigado();
+      const tel = novoCliente();
+      const publicado = fluxoComEndereco();
+      await publicarFluxo(s, publicado);
+      const rascunho = structuredClone(publicado);
+      (rascunho.nos.find((n) => n.id === 'endereco') as Extract<Fluxo['nos'][number], { tipo: 'mensagem' }>).texto = 'Rascunho invisível';
+      await env.http().put('/api/bot/fluxo').set(s.h).send(rascunho).expect(200);
+
+      expect(await dizer(s, tel, 'oi')).toContain('3) Endereço');
+      const resposta = await dizer(s, tel, '3');
+      expect(resposta).toContain('Rua do Fluxo, 42');
+      expect(resposta).not.toContain('Rascunho invisível');
+      expect(resposta).toContain('1) Agendar');
+    });
+
+    it('percorre submenu e volta ao menu de origem depois de entrar no bloco pronto', async () => {
+      const s = await salaoLigado();
+      const tel = novoCliente();
+      const fluxo = fluxoComEndereco();
+      const inicio = fluxo.nos.find((n): n is NoMenu => n.id === fluxo.inicio && n.tipo === 'menu')!;
+      inicio.opcoes.push({ rotulo: 'Mais opções', destino: 'menu-mais' });
+      fluxo.nos.push({ id: 'menu-mais', tipo: 'menu', x: 380, y: 520, texto: 'Mais opções:', opcoes: [{ rotulo: 'Endereço secreto', destino: 'endereco' }] });
+      await publicarFluxo(s, fluxo);
+
+      expect(await dizer(s, tel, '4')).toContain('Endereço secreto');
+      expect(await dizer(s, tel, '1')).toContain('Rua do Fluxo, 42');
+      await dizer(s, tel, '1'); // Agendar do menu de início
+      const volta = await dizer(s, tel, '0');
+      expect(volta).toContain('4) Mais opções');
+    });
+
+    it('aplica textos publicados dos blocos prontos sem alterar as listas dinâmicas', async () => {
+      const s = await salaoLigado();
+      const tel = novoCliente();
+      const fluxo = structuredClone(FLUXO_PADRAO);
+      const agendar = fluxo.nos.find((n) => n.tipo === 'agendar')!;
+      const meus = fluxo.nos.find((n) => n.tipo === 'meus')!;
+      if (agendar.tipo === 'agendar') agendar.textos = { perguntaServico: 'Escolha seu serviço especial:', naoEntendi: 'Resposta especial inválida.' };
+      if (meus.tipo === 'meus') meus.textos = { semAgendamentos: 'Nenhum horário especial encontrado.' };
+      await publicarFluxo(s, fluxo);
+
+      expect(await dizer(s, tel, '1')).toContain('Escolha seu serviço especial:');
+      expect(await dizer(s, tel, 'x')).toContain('Resposta especial inválida.');
+      expect(await dizer(s, novoCliente(), '2')).toContain('Nenhum horário especial encontrado.');
+    });
+
+    it('JSON publicado inválido ou fluxo de outro salão nunca muda a resposta do cliente', async () => {
+      const a = await salaoLigado();
+      const b = await salaoLigado();
+      await publicarFluxo(a, fluxoComEndereco());
+      expect(await dizer(a, novoCliente(), 'oi')).toContain('3) Endereço');
+      expect(await dizer(b, novoCliente(), 'oi')).not.toContain('3) Endereço');
+
+      await sql().fluxoBot.update({ where: { estabelecimentoId: idSessao(a) }, data: { publicado: { versao: 99, inicio: 'quebrado', nos: [] } } });
+      const seguro = await dizer(a, novoCliente(), 'oi');
+      expect(seguro).toContain('1) Agendar');
+      expect(seguro).toContain('2) Meus agendamentos');
+      expect(seguro).not.toContain('3) Endereço');
+    });
+
+    it('um nó salvo que não existe mais recomeça no fluxo padrão sem travar a conversa', async () => {
+      const s = await salaoLigado();
+      const tel = novoCliente();
+      await publicarFluxo(s, fluxoComEndereco());
+      await dizer(s, tel, '3');
+      await sql().conversaBot.updateMany({
+        where: { estabelecimentoId: idSessao(s), telefone: tel },
+        data: { estado: 'MENU', dados: { no: 'no-apagado' } },
+      });
+
+      const seguro = await dizer(s, tel, '1');
+      expect(seguro).toContain('1) Agendar');
+      expect(seguro).toContain('2) Meus agendamentos');
+      expect(seguro).not.toContain('3) Endereço');
     });
   });
 

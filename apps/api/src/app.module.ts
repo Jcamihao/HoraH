@@ -12,6 +12,7 @@ import { RolesGuard } from './common/roles.guard';
 import { TenantMiddleware } from './common/tenant.middleware';
 import { Env, validateEnv } from './config/env';
 import { EstabelecimentoModule } from './estabelecimento/estabelecimento.module';
+import { FluxoBotModule } from './fluxo-bot/fluxo-bot.module';
 import { HealthController } from './health/health.controller';
 import { MailModule } from './mail/mail.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -56,6 +57,7 @@ import { ServicosModule } from './servicos/servicos.module';
     NotificacoesModule,
     WhatsappModule,
     ConversasModule,
+    FluxoBotModule,
     RotinasModule,
   ],
   controllers: [HealthController],

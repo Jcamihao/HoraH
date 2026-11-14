@@ -128,6 +128,7 @@ model Estabelecimento {
   notificacoes         Notificacao[]
   conversasBot         ConversaBot[]
   conversasLidas       ConversaLida[]
+  fluxoBot             FluxoBot?
 
   @@map("estabelecimentos")
 }
@@ -530,6 +531,21 @@ model ConversaBot {
   @@map("conversas_bot")
 }
 
+model FluxoBot {
+  id                String    @id @default(uuid()) @db.Uuid
+  /// Um fluxo por salão.
+  estabelecimentoId String    @unique @db.Uuid
+  /// Versão que o dono está editando. Não vale para o cliente.
+  rascunho          Json?
+  /// Versão que o bot usa. Nulo = usa o fluxo padrão do código.
+  publicado         Json?
+  publicadoEm       DateTime? @db.Timestamptz(3)
+  atualizadoEm      DateTime  @updatedAt @db.Timestamptz(3)
+
+  estabelecimento   Estabelecimento @relation(fields: [estabelecimentoId], references: [id], onDelete: Cascade)
+
+  @@map("fluxos_bot")
+}
 
 /// Até quando o dono leu a conversa: mensagens RECEBIDA com createdAt depois disso contam como não lidas.
 model ConversaLida {
