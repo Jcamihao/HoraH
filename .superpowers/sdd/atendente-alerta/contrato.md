@@ -92,3 +92,49 @@ O dev não entregou relatório. Resumo do que está implementado e das escolhas 
 Escolhas do revisor:
 - Teste instável de `conversas.e2e-spec.ts` ("retoma sem enviar..."): causa = o envio da mensagem manual é `void despachar()` (assíncrono), e o teste afirmava `envioPara(tel).toHaveLength(1)` logo depois do webhook, sem esperar o envio chegar ao fake. Reproduzido de forma determinística injetando 150 ms de atraso em `despachar`. Corrigido com `esperar` (mesmo conserto num teste novo de `atendente.e2e-spec.ts` que limpava `fake.envios` cedo demais).
 - Empate manual == pedido (mesmo milissegundo): conta como NÃO pendente (`manual < pedido` é falso). Na prática não acontece; fica registrado.
+
+### Frontend A (2026-11-16, dev do front A)
+
+- **Marcar como lida, valor otimista:** a pílula desconta `naoLidas` da conversa. Esse número vem da lista pelo estado da navegação. Abrir por link direto não tem o número: desconta 0 e a pílula corrige no próximo ciclo (8 s).
+- **Marcar só com aba visível:** ao abrir, o POST `lida` só sai se a aba estiver visível. Aba oculta que abre a conversa não marca até chegar mensagem nova com a aba visível (ou voltar a ela, que dispara nova busca).
+- **Mensagem nova conta como lida:** só mensagem `RECEBIDA` que não estava na tela. Mensagem `ENVIADA` (do dono ou automática) não dispara o POST.
+- **Som suprimido consome o cursor:** se um pedido chega dentro dos 3 s do som anterior, ele não toca depois. O intervalo fica no serviço, e o próximo ciclo só toca com cursor novo.
+- **Som no carregamento:** com modo ligado, o serviço cria o AudioContext ao iniciar só para ver se está suspenso (aviso antes do primeiro pedido). Com modo desligado, não cria contexto.
+- **Testar som com contexto suspenso:** chama `resume()` e toca depois que a promessa resolve (o clique é o toque).
+- **Título:** o prefixo "(N) " é recalculado quando o total muda. Título que o app define enquanto há mensagens novas só ganha prefixo na próxima mudança de total. Em zero, volta ao título que estava antes do prefixo.
+- **Timer em aba oculta:** o navegador limita timers em segundo plano, então o polling de 8 s pode demorar mais que isso com a aba oculta. Ao voltar à aba, o polling de conversas e a busca de nova conversa disparam na hora.
+- **Cor da pílula:** `--orange-500` de fundo e `--surface` de texto (sem `#fff`). No tema escuro o `--surface` vira `#181614`, texto escuro sobre laranja.
+- **Estilo compartilhado:** `.seg` ganhou o seletor `[role='radio']` em `_lists.scss` (mesmo visual do `role='tab'`), para o controle de Ajustes.
+- **Store ativo só com o shell montado:** `NaoLidasStore` é criado pela primeira injeção (shell ou conversa). Fora do painel não consulta.
+- **Verificado:** `ng test` 378/378 (343 antes + 35 novos), `npm run build` ok. **Não verificado:** Chrome real (pílula nos dois temas, celular, aviso sobre a tela de conversa, que é tela cheia por cima da barra), e som real.
+
+### Revisão Frontend A (2026-11-16, revisor sonnet)
+
+Bugs achados e corrigidos:
+- **Store, troca de conta:** resposta lenta de um salão anterior era aplicada ao novo (e a consulta nova era pulada pelo guard `buscando`). Agora cada `desligar` sobe uma `geracao`; resposta de geração antiga é descartada. O efeito também recomeça do zero quando o `estabelecimentoId` muda sem passar por deslogado.
+- **Store, cursor:** passa a só crescer (`maior`), então resposta atrasada ou réplica defasada não faz o cursor regredir nem toca som na seguinte.
+- **Store, acesso:** `marcarComoLida` não faz nada se não for DONO (PROFISSIONAL não chama `lida`).
+- **Título:** o Router troca o título a cada navegação e levava o prefixo "(N) " embora; o shell reaplica em `NavigationEnd`. Ao destruir o shell (logout) o título é restaurado.
+- **Conversa aberta com aba oculta:** o que chegava com a aba oculta nunca virava lido (ficava na pílula). Agora fica pendente e é marcado quando a aba volta.
+- **Ajustes:** o controle `role="radio"` não tinha setas nem tabindex rotativo. Agora setas (com volta) mudam e focam a opção, e só a marcada entra no Tab.
+- **Som:** `statechange` do AudioContext tira o aviso "Tocar aqui" quando o navegador libera o áudio sozinho.
+
+Mutantes: 20 aplicados à mão (store, som, pílula/título, conversa), 20 mortos. Testes novos: 9 (387 no total). Contraste da pílula: branco sobre `--orange-500` ~3,9:1 no claro (mesmo par que o app já usa no avatar e botão); ~4,7:1 no escuro. Não verificado: Chrome real, som real, layout da pílula no celular.
+
+### Frontend B (2026-11-16, dev haiku; revisão sonnet pendente)
+
+- **Variáveis no texto do atendente:** `validarFluxo` (shared) aceita qualquer variável conhecida no `texto`, mas o motor só troca `{salao}` (as demais viram vazio). O painel mostra só o botão `{salao}` e avisa, na própria tela, "Só {salao} sai neste texto. Vira vazio: {nome}". Sugestão para o backend/shared: recusar variável além de `{salao}` no nó atendente. Não mexi no shared (fora do meu escopo).
+- **Painel do atendente:** campo próprio (`textarea` + contador 800 + `{salao}`), não o `app-fluxo-frase`. Motivo: `texto` vazio é erro de publicação, não "usar o padrão" como nas frases dos blocos.
+- **Ligar/desligar a partir do atendente:** o editor devolve erro ("não tem saída: a conversa termina nele"). Não há ponto de saída no canvas, então isso só acontece via dado externo.
+- **Motivo visível:** com "Atendente" desligado, a linha "O fluxo já tem um bloco de atendente." aparece no canvas (`.motivo-add`) e na lista (`.limite`). O botão continua `disabled`.
+- **Cartão no canvas:** `--wait-bg` com filete `--wait` à esquerda (blocos prontos usam `--tint-bg`), ícone `users`, selo "Pede atendente" (`selo--aviso`), sem ponto de saída. Lista: ícone, selo e fundo de destaque iguais.
+- **Simulador:** o nó atendente manda o texto (só `{salao}`) + `[atendente: o bot fica calado e a equipe é avisada]` no mesmo balão das mensagens anteriores do caminho (menu → mensagem → atendente). Depois disso, o estado `calado` faz o simulador só registrar a mensagem do cliente, sem resposta, com aviso e botão "Recomeçar" (= "Reativar bot" do real).
+- **Verificado:** `ng test` 426/426 (387 antes + 39), `npm run build` ok. **Não verificado:** Chrome real (visual nos dois temas, celular, toque de 44 px no "Atendente" da barra) e integração com a API.
+
+### Revisão Frontend B (2026-11-16, revisor sonnet)
+
+- **Motor x simulador:** conferido contra `bot.service.ts` (`decidir`, ramo `atendente`). O motor junta as mensagens do caminho e o texto do atendente com linha em branco, interpola só `{salao}` e responde `pedidoAtendente`; depois disso o webhook fica calado. O simulador faz o mesmo e acrescenta a linha `[atendente: ...]` (marcador só do teste). Divergências conhecidas e aceitas: (1) o motor descarta parte vazia (`filter(Boolean)`), o simulador não; (2) variável fora da lista que passe sem validação ficaria crua no motor e vira vazio no simulador, mas `validarFluxo` recusa esse caso; (3) o simulador não imita a resposta "1"/"2" a lembrete durante o silêncio.
+- **Variáveis no texto do atendente (contrato):** `validarFluxo` aceita as 6 variáveis conhecidas; o motor troca `{salao}` e deixa as outras 5 vazias (`interpolar` com `valores[chave] ?? ''`). Não é erro de contrato (não quebra nada), é limitação: o painel avisa na tela. Sugestão para depois: o shared recusar `{nome}`, `{profissional}`, `{servico}`, `{quando}`, `{preco}` no nó atendente. Não mexi no shared nem na API.
+- **Correções:** removida constante morta `semSaida` em `fluxo-editor.ts`; o motivo "O fluxo já tem um bloco de atendente." agora aparece no canvas mesmo com o fluxo cheio (o canvas não tem outra mensagem de limite; a lista continua mostrando só o limite).
+- **Mutantes:** 32 aplicados à mão, 31 mortos por asserção, 1 equivalente (lista: o `@if/@else` já dá precedência ao limite). 6 sobreviveram na primeira rodada e ganharam teste: aviso de variáveis com texto exato, inserir `{salao}` sobre seleção e posição do cursor, cabeçalho do painel, motivo com fluxo cheio, `0`/`voltar`/`início` depois de calado. Mais testes de canvas: ligar com mouse e teclado ao atendente, Delete/Backspace, arrastar. Total: 437 testes verdes; `npm run build` ok.
+- **Não verificado:** Chrome real (visual nos dois temas, celular), contraste medido só por cálculo (claro ~4,6:1, escuro ~5,6:1), integração com a API.
