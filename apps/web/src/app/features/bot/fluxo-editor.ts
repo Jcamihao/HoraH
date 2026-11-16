@@ -3,6 +3,7 @@ import {
   LIMITE_NOS_FLUXO,
   LIMITE_OPCOES_MENU,
   TEXTOS_PADRAO_AGENDAR,
+  TEXTO_ATENDENTE_PADRAO,
   TEXTOS_PADRAO_MEUS,
   type Fluxo,
   type NoFluxo,
@@ -46,10 +47,19 @@ export function novoId(fluxo: Fluxo, tipo: TipoNo): string {
   return `${tipo}-${n}`;
 }
 
+/** Motivo para não adicionar um atendente (o fluxo aceita um só). Vazio = pode adicionar. */
+export function motivoSemAtendente(fluxo: Fluxo): string {
+  return fluxo.nos.some((no) => no.tipo === 'atendente') ? 'O fluxo já tem um bloco de atendente.' : '';
+}
+
 /** Adiciona um nó. Menu nasce com uma opção que volta a ele mesmo; mensagem termina o atendimento. */
 export function adicionarNo(fluxo: Fluxo, tipo: TipoNo, x: number, y: number): ResultadoEdicao {
   if ((tipo === 'agendar' || tipo === 'meus') && fluxo.nos.some((no) => no.tipo === tipo)) {
     return falha(fluxo, tipo === 'agendar' ? 'Já existe um bloco "Agendar" no fluxo.' : 'Já existe um bloco "Meus agendamentos" no fluxo.');
+  }
+  if (tipo === 'atendente') {
+    const motivo = motivoSemAtendente(fluxo);
+    if (motivo) return falha(fluxo, motivo);
   }
   if (fluxo.nos.length >= LIMITE_NOS_FLUXO) return falha(fluxo, `O fluxo pode ter no máximo ${LIMITE_NOS_FLUXO} nós.`);
   const id = novoId(fluxo, tipo);
@@ -61,6 +71,8 @@ export function adicionarNo(fluxo: Fluxo, tipo: TipoNo, x: number, y: number): R
     no = { ...base, tipo: 'mensagem', texto: TEXTO_MENSAGEM_NOVA, destino: null };
   } else if (tipo === 'agendar') {
     no = { ...base, tipo: 'agendar', textos: {} };
+  } else if (tipo === 'atendente') {
+    no = { ...base, tipo: 'atendente', texto: TEXTO_ATENDENTE_PADRAO };
   } else {
     no = { ...base, tipo: 'meus', textos: {} };
   }
@@ -96,6 +108,7 @@ export function ligar(fluxo: Fluxo, origemId: string, indiceOpcao: number | null
   const origem = fluxo.nos.find((no) => no.id === origemId);
   if (!origem) return falha(fluxo, 'Nó de origem não encontrado.');
   if (ehBloco(origem)) return falha(fluxo, 'Este bloco pronto não tem saída.');
+  if (origem.tipo === 'atendente') return falha(fluxo, 'O bloco de atendente não tem saída: a conversa termina nele.');
   if (origemId === destinoId) return falha(fluxo, 'Um nó não pode ligar nele mesmo.');
   if (!fluxo.nos.some((no) => no.id === destinoId)) return falha(fluxo, 'Destino não encontrado.');
   if (origem.tipo === 'menu') {
@@ -116,6 +129,7 @@ export function desligar(fluxo: Fluxo, origemId: string, indiceOpcao: number | n
   const origem = fluxo.nos.find((no) => no.id === origemId);
   if (!origem) return falha(fluxo, 'Nó de origem não encontrado.');
   if (ehBloco(origem)) return falha(fluxo, 'Este bloco pronto não tem saída.');
+  if (origem.tipo === 'atendente') return falha(fluxo, 'O bloco de atendente não tem saída: a conversa termina nele.');
   if (origem.tipo === 'menu') {
     if (indiceOpcao === null || indiceOpcao < 0 || indiceOpcao >= origem.opcoes.length) return falha(fluxo, 'Opção não encontrada.');
     return {
@@ -165,7 +179,7 @@ export function moverOpcao(fluxo: Fluxo, menuId: string, indice: number, sentido
 export function editarTexto(fluxo: Fluxo, id: string, texto: string): ResultadoEdicao {
   const no = fluxo.nos.find((n) => n.id === id);
   if (!no) return falha(fluxo, 'Nó não encontrado.');
-  if (no.tipo !== 'menu' && no.tipo !== 'mensagem') return falha(fluxo, 'Este bloco pronto usa os textos dele.');
+  if (no.tipo !== 'menu' && no.tipo !== 'mensagem' && no.tipo !== 'atendente') return falha(fluxo, 'Este bloco pronto usa os textos dele.');
   return { fluxo: trocarNo(fluxo, id, (n) => ({ ...(n as typeof no), texto })) };
 }
 
@@ -219,7 +233,7 @@ export const ROTULO_TIPO_NO: Record<TipoNo, string> = {
 
 /** Texto de uma linha que resume o nó (para listas e escolha de destino). */
 export function resumoNo(no: NoFluxo): string {
-  if (no.tipo === 'menu' || no.tipo === 'mensagem') {
+  if (no.tipo === 'menu' || no.tipo === 'mensagem' || no.tipo === 'atendente') {
     const linha = no.texto.replace(/\s+/g, ' ').trim();
     const curto = linha.length > 60 ? `${linha.slice(0, 60)}…` : linha;
     return curto || `${ROTULO_TIPO_NO[no.tipo]} sem texto`;

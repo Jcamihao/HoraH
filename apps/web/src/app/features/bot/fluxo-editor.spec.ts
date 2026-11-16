@@ -1,4 +1,4 @@
-import { FLUXO_PADRAO, LIMITE_NOS_FLUXO, validarFluxo, type Fluxo, type NoFluxo } from '@hora-h/shared';
+import { FLUXO_PADRAO, LIMITE_NOS_FLUXO, TEXTO_ATENDENTE_PADRAO, validarFluxo, type Fluxo, type NoFluxo } from '@hora-h/shared';
 import {
   adicionarNo,
   adicionarOpcao,
@@ -14,6 +14,9 @@ import {
   novoId,
   removerNo,
   removerOpcao,
+  ROTULO_TIPO_NO,
+  motivoSemAtendente,
+  resumoNo,
 } from './fluxo-editor';
 
 const base = (): Fluxo => structuredClone(FLUXO_PADRAO);
@@ -293,6 +296,94 @@ describe('fluxo-editor', () => {
     it('recusa mensagem ou bloco como início', () => {
       expect(definirInicio(base(), 'agendar').erro).toBe('O início do fluxo tem de ser um menu.');
       expect(definirInicio(comMensagem(base()), 'msg-1').erro).toBe('O início do fluxo tem de ser um menu.');
+    });
+  });
+});
+
+describe('fluxo-editor: atendente', () => {
+  const comAtendente = (f: Fluxo, id = 'atendente-1', texto = 'Chamando alguém.'): Fluxo => ({
+    ...f,
+    nos: [...f.nos, { id, tipo: 'atendente', x: 0, y: 0, texto }],
+  });
+
+  it('adiciona o atendente com o texto padrão, na posição dada', () => {
+    const r = adicionarNo(base(), 'atendente', 30, 40);
+    const no = r.fluxo.nos.at(-1)!;
+    expect(r.erro).toBeUndefined();
+    expect(no).toEqual({ id: 'atendente-1', tipo: 'atendente', x: 30, y: 40, texto: TEXTO_ATENDENTE_PADRAO });
+  });
+
+  it('só cabe um atendente: o segundo fica desligado com o motivo', () => {
+    const f = comAtendente(base());
+    expect(motivoSemAtendente(f)).toBe('O fluxo já tem um bloco de atendente.');
+    const r = adicionarNo(f, 'atendente', 0, 0);
+    expect(r.erro).toBe('O fluxo já tem um bloco de atendente.');
+    expect(r.fluxo).toBe(f);
+  });
+
+  it('sem atendente, o motivo é vazio', () => {
+    expect(motivoSemAtendente(base())).toBe('');
+  });
+
+  it('o padrão não tem atendente (reproduz o bot de antes)', () => {
+    expect(base().nos.some((n) => n.tipo === 'atendente')).toBeFalse();
+  });
+
+  it('remover o atendente deixa menu e mensagem que apontavam para ele com destino vazio ou nulo', () => {
+    let f = comAtendente(base());
+    f = ligar(f, 'menu-inicio', 0, 'atendente-1').fluxo;
+    f = comMensagem(f, 'msg-1', 'atendente-1');
+    const r = removerNo(f, 'atendente-1');
+    expect(r.erro).toBeUndefined();
+    expect((r.fluxo.nos[0] as Extract<NoFluxo, { tipo: 'menu' }>).opcoes[0].destino).toBe('');
+    expect(r.fluxo.nos.find((n) => n.id === 'msg-1')).toEqual(jasmine.objectContaining({ destino: null }));
+  });
+
+  it('o atendente não tem saída: ligar ou desligar a partir dele dá erro', () => {
+    const f = comAtendente(base());
+    expect(ligar(f, 'atendente-1', null, 'menu-inicio').erro).toBe('O bloco de atendente não tem saída: a conversa termina nele.');
+    expect(desligar(f, 'atendente-1', null).erro).toBe('O bloco de atendente não tem saída: a conversa termina nele.');
+  });
+
+  it('menu e mensagem podem apontar para o atendente', () => {
+    const f = comAtendente(comMensagem(base()));
+    const r = ligar(f, 'msg-1', null, 'atendente-1');
+    expect(r.erro).toBeUndefined();
+    expect(ligar(r.fluxo, 'menu-inicio', 1, 'atendente-1').erro).toBeUndefined();
+  });
+
+  it('editarTexto muda o texto do atendente', () => {
+    const r = editarTexto(comAtendente(base()), 'atendente-1', 'Olá {salao}');
+    expect(r.erro).toBeUndefined();
+    expect((r.fluxo.nos.at(-1) as { texto: string }).texto).toBe('Olá {salao}');
+  });
+
+  it('rótulo e resumo do atendente', () => {
+    expect(ROTULO_TIPO_NO.atendente).toBe('Falar com atendente');
+    const no = comAtendente(base(), 'atendente-1', '  Chamando\n alguém  ').nos.at(-1)!;
+    expect(resumoNo(no)).toBe('Chamando alguém');
+    const vazio = comAtendente(base(), 'atendente-1', '   ').nos.at(-1)!;
+    expect(resumoNo(vazio)).toBe('Falar com atendente sem texto');
+  });
+
+  describe('erros do texto (validarFluxo)', () => {
+    const erroDo = (texto: string): string[] => errosDoNo(validarFluxo(comAtendente(base(), 'atendente-1', texto)), 'atendente-1');
+
+    it('texto vazio é erro', () => {
+      expect(erroDo('   ')).toEqual(['Nó "atendente-1" (atendente): o texto não pode ficar vazio.']);
+    });
+
+    it('801 caracteres é erro; 800 passa', () => {
+      expect(erroDo('x'.repeat(801)).length).toBe(1);
+      expect(erroDo('x'.repeat(800))).toEqual([]);
+    });
+
+    it('variável desconhecida é erro', () => {
+      expect(erroDo('Oi {fantasia}').length).toBe(1);
+    });
+
+    it('{salao} é aceito', () => {
+      expect(erroDo('Oi {salao}')).toEqual([]);
     });
   });
 });

@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { slugificar, validarSlug, type EstabelecimentoDto, type FaixaHorario } from '@hora-h/shared';
 import { Api } from '../../core/api';
+import { AlertaSomService, type ModoAlerta } from '../../core/alerta-som.service';
 import { AuthStore } from '../../core/auth.store';
 import { mensagemDeErro } from '../../core/errors';
 import { EstabelecimentoStore } from '../../core/estabelecimento.store';
@@ -26,12 +27,21 @@ const FUSOS: [string, string][] = [
 ];
 
 const ANTECEDENCIAS: [number, string][] = [[0, 'Sem antecedência'], [30, '30 minutos'], [60, '1 hora'], [120, '2 horas'], [240, '4 horas'], [1440, '1 dia']];
+const OPCOES_SOM: { modo: ModoAlerta; rotulo: string }[] = [
+  { modo: 'desligado', rotulo: 'Desligado' },
+  { modo: 'pedido', rotulo: 'Só quando pedir atendente' },
+  { modo: 'todas', rotulo: 'Em toda mensagem' },
+];
 const PRAZOS: [number, string][] = [[0, 'Até a hora'], [60, '1 hora antes'], [120, '2 horas antes'], [240, '4 horas antes'], [720, '12 horas antes'], [1440, '1 dia antes']];
 
 @Component({
   selector: 'app-configuracoes',
   imports: [ReactiveFormsModule, RouterLink, HorarioEditorComponent, NavbarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .aviso-seg { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; }
+    .aviso-seg [role='radio'] { flex: 1 1 auto; }
+  `,
   template: `
     <hh-navbar titulo="Ajustes" />
     <main class="page page--tabbed">
@@ -99,6 +109,19 @@ const PRAZOS: [number, string][] = [[0, 'Até a hora'], [60, '1 hora antes'], [1
           </div>
         </div>
 
+        <p class="group__header">Aviso sonoro</p>
+        <div class="group">
+          <div class="row" style="flex-wrap: wrap; gap: 12px">
+            <div class="seg aviso-seg" role="radiogroup" aria-label="Quando tocar o aviso sonoro">
+              @for (op of opcoesSom; track op.modo) {
+                <button type="button" role="radio" [attr.aria-checked]="alerta.modo() === op.modo" [attr.tabindex]="alerta.modo() === op.modo ? 0 : -1" (click)="escolherSom(op.modo)" (keydown)="teclaSom($event)">{{ op.rotulo }}</button>
+              }
+            </div>
+            <button type="button" class="btn" (click)="testarSom()">Testar som</button>
+          </div>
+        </div>
+        <p class="group__footer">Vale para este aparelho; toca com o painel aberto.</p>
+
         <p class="group__header">Canais</p>
         <div class="group">
           <a class="row row--link" [routerLink]="rotas.link('whatsapp')">
@@ -137,7 +160,9 @@ export class ConfiguracoesPage {
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly auth = inject(AuthStore);
+  protected readonly alerta = inject(AlertaSomService);
 
+  protected readonly opcoesSom = OPCOES_SOM;
   protected readonly fusos = FUSOS;
   protected readonly antecedencias = ANTECEDENCIAS;
   protected readonly prazos = PRAZOS;
@@ -230,6 +255,28 @@ export class ConfiguracoesPage {
     } finally {
       this.salvando.set(false);
     }
+  }
+
+  protected escolherSom(modo: ModoAlerta): void {
+    this.alerta.definirModo(modo);
+  }
+
+  /** Grupo de rádio: setas movem a escolha (com volta) e levam o foco; só o item marcado entra na ordem do Tab. */
+  protected teclaSom(e: KeyboardEvent): void {
+    const passo = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!passo) return;
+    e.preventDefault();
+    const i = OPCOES_SOM.findIndex((o) => o.modo === this.alerta.modo());
+    const proximo = OPCOES_SOM[(i + passo + OPCOES_SOM.length) % OPCOES_SOM.length];
+    this.alerta.definirModo(proximo.modo);
+    const grupo = (e.currentTarget as HTMLElement).parentElement;
+    const botoes = grupo?.querySelectorAll<HTMLElement>('[role="radio"]');
+    // Foca depois do render: o tabindex do novo item só vira 0 na próxima passada.
+    queueMicrotask(() => botoes?.[OPCOES_SOM.indexOf(proximo)]?.focus());
+  }
+
+  protected testarSom(): void {
+    this.alerta.testar();
   }
 
   protected async alternarAvisoEmail(): Promise<void> {

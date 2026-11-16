@@ -112,6 +112,8 @@ function textosDoTipo(no: NoFluxo): Record<string, string> {
     button.row { border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; }
     button.row:disabled { cursor: default; opacity: 0.5; }
     .perigo { color: var(--bad); }
+    .vars { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .vars .btn { min-height: var(--tap); }
     .btn { min-height: var(--tap); }
     .btn--plain { min-height: var(--tap); }
     .intro { margin: 0; padding: 12px var(--gutter) 0; color: var(--ink-2); font-size: var(--fs-small); }
@@ -174,6 +176,24 @@ function textosDoTipo(no: NoFluxo): Record<string, string> {
             <textarea id="painel-texto" class="input campo-area" rows="3" [value]="n.texto" (input)="textoDo($event)"></textarea>
             <span class="contador">{{ n.texto.length }}/{{ limiteTexto }}</span>
           </div>
+        </div>
+      }
+
+      @if (n.tipo === 'atendente') {
+        <p class="group__header">Mensagem do atendente</p>
+        <div class="group">
+          <div class="row row--field">
+            <label for="painel-texto">Texto</label>
+            <textarea id="painel-texto" #campoAtendente class="input campo-area" rows="3" [value]="n.texto" (input)="textoDo($event)"></textarea>
+            <div class="vars">
+              <button type="button" class="btn" [attr.aria-label]="'Inserir ' + marcaSalao + ': nome do salão'" (click)="inserirSalao(campoAtendente)">{{ marcaSalao }}</button>
+              <span class="contador">{{ n.texto.length }}/{{ limiteTexto }}</span>
+            </div>
+            @if (variaveisForaDoSalao(n.texto); as fora) {
+              <span class="contador">Só {{ marcaSalao }} sai neste texto. Vira vazio: {{ fora }}</span>
+            }
+          </div>
+          <p class="group__footer">O bot manda este texto, fica calado para esse cliente e a equipe é avisada.</p>
         </div>
       }
 
@@ -362,6 +382,8 @@ export class FluxoPainelComponent {
   protected readonly erro = signal('');
   protected readonly limiteTexto = LIMITE_TEXTO_FLUXO;
   protected readonly limiteOpcoes = LIMITE_OPCOES_MENU;
+  /** Única variável que o bloco Atendente interpola (o motor só troca {salao}). */
+  protected readonly marcaSalao = '{salao}';
 
   /** Id do nó: quando muda (outro bloco ou etapa), o estado de abrir/fechar volta ao inicial. */
   private readonly idNo = computed(() => this.no()?.id ?? null);
@@ -412,6 +434,32 @@ export class FluxoPainelComponent {
 
   private alterada(no: NoFluxo, chave: string): boolean {
     return fraseAlterada(this.textoDoBloco(no, chave), this.padraoDoBloco(no, chave));
+  }
+
+  /** Variáveis do texto que o atendente não usa (viram vazio no bot). Vazio = nenhuma. */
+  protected variaveisForaDoSalao(texto: string): string {
+    const nomes = [...texto.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).filter((nome) => nome !== 'salao');
+    return [...new Set(nomes)].map((nome) => `{${nome}}`).join(', ');
+  }
+
+  /** Insere {salao} na posição do cursor (ou no lugar da seleção), como as frases dos blocos. */
+  protected inserirSalao(campo: HTMLTextAreaElement): void {
+    const n = this.no();
+    if (!n) return;
+    const inicio = campo.selectionStart;
+    const fim = campo.selectionEnd;
+    const novo = campo.value.slice(0, inicio) + this.marcaSalao + campo.value.slice(fim);
+    const r = editarTexto(this.fluxo(), n.id, novo);
+    if (r.erro) {
+      this.erro.set(r.erro);
+      return;
+    }
+    // Direto no campo, antes de avisar o pai: o cursor fica depois da variável.
+    campo.value = novo;
+    const pos = inicio + this.marcaSalao.length;
+    campo.focus();
+    campo.setSelectionRange(pos, pos);
+    this.aplicar(r);
   }
 
   protected rotuloAlteradas(n: number): string {

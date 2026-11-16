@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import type { BotConversaDto, MensagemChatDto } from '@hora-h/shared';
 import { Api } from '../../core/api';
+import { NaoLidasStore } from '../../core/nao-lidas.store';
 import { ConversaPage } from './conversa.page';
 
 const TELEFONE = '5511999998888';
@@ -26,6 +27,7 @@ const MENSAGENS: MensagemChatDto[] = [
 describe('ConversaPage', () => {
   let fixture: ComponentFixture<ConversaPage>;
   let api: jasmine.SpyObj<Api>;
+  let naoLidas: jasmine.SpyObj<NaoLidasStore>;
 
   function elemento(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -69,10 +71,11 @@ describe('ConversaPage', () => {
       return Promise.resolve(MENSAGENS);
     }) as never);
     api.post.and.resolveTo({ id: 'm4', direcao: 'ENVIADA', tipo: 'MANUAL', texto: 'Oi', status: 'NA_FILA', em: new Date().toISOString(), erro: null });
+    naoLidas = jasmine.createSpyObj<NaoLidasStore>('NaoLidasStore', ['marcarComoLida']);
 
     TestBed.configureTestingModule({
       imports: [ConversaPage],
-      providers: [provideZonelessChangeDetection(), provideRouter([]), { provide: Api, useValue: api }],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), { provide: Api, useValue: api }, { provide: NaoLidasStore, useValue: naoLidas }],
     });
     // O nome do cliente chega pelo estado da navegação (quem abriu a conversa já o conhece).
     Object.defineProperty(TestBed.inject(Router), 'currentNavigation', { value: () => ({ extras: { state: { nome: 'Ana Souza' } } }) });
@@ -335,6 +338,48 @@ describe('ConversaPage', () => {
       expect(elemento().querySelectorAll('.bolha').length).toBe(50);
       expect(texto()).not.toContain('Oi, quero marcar');
       expect(texto()).toContain('Carregar mensagens anteriores');
+    });
+  });
+
+  describe('marcar como lida', () => {
+    it('marca como lida ao abrir a conversa', async () => {
+      await montar();
+      expect(naoLidas.marcarComoLida).toHaveBeenCalledWith(TELEFONE, 0);
+    });
+
+    it('com a aba visível, marca como lida quando chega mensagem recebida nova', async () => {
+      await montar();
+      naoLidas.marcarComoLida.calls.reset();
+      const nova: MensagemChatDto = { id: 'm9', direcao: 'RECEBIDA', tipo: 'BOT', texto: 'Chegou agora', status: 'LIDA', em: AGORA_ISO, erro: null };
+      api.get.and.callFake(((caminho: string) => {
+        if (caminho.endsWith('/bot')) return Promise.resolve({ humanoAtivo: false, ateEm: null });
+        return Promise.resolve([...MENSAGENS, nova]);
+      }) as never);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await esperar();
+      expect(naoLidas.marcarComoLida).toHaveBeenCalledWith(TELEFONE, 1);
+    });
+
+    it('mensagem enviada pelo dono não conta como nova para leitura', async () => {
+      await montar();
+      naoLidas.marcarComoLida.calls.reset();
+      const minha: MensagemChatDto = { id: 'm8', direcao: 'ENVIADA', tipo: 'MANUAL', texto: 'Ok', status: 'ENTREGUE', em: AGORA_ISO, erro: null };
+      api.get.and.callFake(((caminho: string) => {
+        if (caminho.endsWith('/bot')) return Promise.resolve({ humanoAtivo: false, ateEm: null });
+        return Promise.resolve([...MENSAGENS, minha]);
+      }) as never);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await esperar();
+      expect(naoLidas.marcarComoLida).not.toHaveBeenCalled();
+    });
+    it('com a aba oculta não marca; ao voltar a aba, marca (o que chegou oculto não fica sem leitura)', async () => {
+      const estado = spyOnProperty(document, 'visibilityState').and.returnValue('hidden');
+      await montar();
+      expect(naoLidas.marcarComoLida).not.toHaveBeenCalled();
+      estado.and.returnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await esperar();
+      expect(naoLidas.marcarComoLida).toHaveBeenCalledOnceWith(TELEFONE, 0);
     });
   });
 });

@@ -39,6 +39,19 @@ const INTERVALO_MS = 5000;
       font-size: var(--fs-small);
     }
     .quando { flex: none; display: grid; justify-items: end; gap: 6px; color: var(--ink-2); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
+    .nao-lidas {
+      display: inline-grid;
+      place-items: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: var(--orange-500);
+      color: var(--surface);
+      font-size: var(--fs-caption);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
     .vazio { text-align: center; padding: 48px var(--gutter); color: var(--ink-2); }
     .vazio strong { display: block; color: var(--ink); font-size: var(--fs-body); margin-bottom: 6px; }
   `,
@@ -55,14 +68,18 @@ const INTERVALO_MS = 5000;
       } @else if (conversas().length) {
         <div class="group" style="margin-top: 24px">
           @for (c of conversas(); track c.telefone) {
-            <a class="row row--link" [routerLink]="rotas.link('conversas', c.telefone)" [state]="{ nome: c.nome }">
+            <a class="row row--link" [routerLink]="rotas.link('conversas', c.telefone)" [state]="{ nome: c.nome, naoLidas: c.naoLidas }">
               <span class="avatar" aria-hidden="true">{{ inicial(c) }}</span>
               <span class="row__main texto">
                 <span class="row__title">{{ nomeDe(c) }}</span>
+                @if (c.atendentePendente) { <span class="badge badge--wait" style="margin-top: 4px">Pediu atendente</span> }
                 @if (c.humanoAtivo) { <span class="badge badge--ok" style="margin-top: 4px">Você está atendendo</span> }
                 <span class="previa">{{ c.ultimaDirecao === 'ENVIADA' ? 'Você: ' : '' }}{{ c.ultimaMensagem }}</span>
               </span>
-              <span class="quando"><time [attr.datetime]="c.ultimaEm">{{ quando(c) }}</time></span>
+              <span class="quando">
+                <time [attr.datetime]="c.ultimaEm">{{ quando(c) }}</time>
+                @if (c.naoLidas > 0) { <span class="nao-lidas">{{ c.naoLidas > 99 ? '99+' : c.naoLidas }}</span> }
+              </span>
             </a>
           }
         </div>
