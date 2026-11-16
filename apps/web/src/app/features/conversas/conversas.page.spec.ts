@@ -65,4 +65,29 @@ describe('ConversasPage', () => {
 
     expect(texto()).toContain('Nenhuma conversa ainda');
   });
+
+  it('mostra a pílula de não lidas e o selo "Pediu atendente" na linha certa', async () => {
+    TestBed.resetTestingModule();
+    const api = jasmine.createSpyObj<Api>('Api', ['get']);
+    api.get.and.callFake(((caminho: string) =>
+      Promise.resolve(caminho === '/estabelecimento'
+        ? { fusoHorario: 'America/Sao_Paulo' }
+        : [
+            { ...CONVERSAS[0], naoLidas: 3, atendentePendente: true, humanoAtivo: false },
+            { ...CONVERSAS[1], naoLidas: 120, atendentePendente: false },
+          ])) as never);
+    TestBed.configureTestingModule({
+      imports: [ConversasPage],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), { provide: Api, useValue: api }],
+    });
+    fixture = TestBed.createComponent(ConversasPage);
+    fixture.detectChanges();
+    await esperar();
+
+    const linhas = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.row')) as HTMLElement[];
+    expect(linhas[0].querySelector('.nao-lidas')?.textContent?.trim()).toBe('3');
+    expect(linhas[0].querySelector('.badge--wait')?.textContent).toContain('Pediu atendente');
+    expect(linhas[1].querySelector('.nao-lidas')?.textContent?.trim()).toBe('99+');
+    expect(linhas[1].querySelector('.badge--wait')).toBeNull();
+  });
 });

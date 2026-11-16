@@ -21,6 +21,7 @@ import { Api } from '../../core/api';
 import { dataDoInstante, horaDoInstante, hojeNoFuso, rotuloDoDia } from '../../core/datas';
 import { mensagemDeErro } from '../../core/errors';
 import { EstabelecimentoStore } from '../../core/estabelecimento.store';
+import { NaoLidasStore } from '../../core/nao-lidas.store';
 import { formatarWhatsapp } from '../../core/whatsapp';
 import { IconComponent } from '../../shared/icon.component';
 import { PainelRotas } from '../../core/painel-rotas';
@@ -323,6 +324,7 @@ export class ConversaPage implements OnInit, AfterViewInit {
   private readonly api = inject(Api);
   private readonly salaoStore = inject(EstabelecimentoStore);
   private readonly injector = inject(Injector);
+  private readonly naoLidasStore = inject(NaoLidasStore);
 
   readonly telefone = input.required<string>();
   protected readonly limiteTexto = LIMITE_TEXTO;
@@ -344,6 +346,9 @@ export class ConversaPage implements OnInit, AfterViewInit {
   protected readonly nome = signal<string | null>(
     (inject(Router).currentNavigation()?.extras.state?.['nome'] as string | null | undefined) ?? null,
   );
+
+  /** Não lidas desta conversa, vindas da lista pelo estado da navegação (link direto: 0, a pílula corrige no ciclo). */
+  private readonly naoLidasAoAbrir = (inject(Router).currentNavigation()?.extras.state?.['naoLidas'] as number | undefined) ?? 0;
 
   private readonly fuso = computed(() => this.salaoStore.dados()?.fusoHorario ?? 'America/Sao_Paulo');
   protected readonly titulo = computed(() => this.nome() ?? formatarWhatsapp(this.telefone()));
@@ -385,8 +390,12 @@ export class ConversaPage implements OnInit, AfterViewInit {
   private erroDeCarga = false;
   private colado = true;
   private temporizador?: ReturnType<typeof setInterval>;
+  /** Mensagens que chegaram (ou já estavam) enquanto a aba estava oculta: viram lidas quando a aba voltar. */
+  private leituraPendente = false;
+  private naoLidasPendentes = 0;
   private readonly aoMudarAba = (): void => {
     if (document.visibilityState === 'visible') {
+      if (this.leituraPendente) this.marcarLida(0);
       void this.atualizar();
       this.ligarAtualizacao();
     } else {
@@ -525,6 +534,20 @@ export class ConversaPage implements OnInit, AfterViewInit {
       // sem o fuso do salão a hora usa o padrão
     }
     await this.atualizar(true);
+    this.marcarLida(this.naoLidasAoAbrir);
+  }
+
+  /** Marca a conversa como lida (otimista na pílula; o servidor confirma). Só com a aba visível. */
+  private marcarLida(naoLidas: number): void {
+    if (document.visibilityState !== 'visible') {
+      this.leituraPendente = true; // aba oculta: o dono não viu; marca quando ela voltar
+      this.naoLidasPendentes += naoLidas;
+      return;
+    }
+    const total = naoLidas + this.naoLidasPendentes;
+    this.leituraPendente = false;
+    this.naoLidasPendentes = 0;
+    this.naoLidasStore.marcarComoLida(this.telefone(), total);
   }
 
   /** Busca as mensagens mais recentes e junta com o que já está na tela. Uma busca por vez. */
@@ -539,7 +562,10 @@ export class ConversaPage implements OnInit, AfterViewInit {
       // Sem nenhuma em comum com o que está na tela, recomeça só das recentes; as antigas voltam por "Carregar anteriores".
       const conhecidas = new Set(this.mensagens().map((m) => m.id));
       const comBuraco = recentes.length === LIMITE && conhecidas.size > 0 && !recentes.some((m) => conhecidas.has(m.id));
+      // Recebida que ainda não estava na tela: chegou agora, o dono está vendo, então vira lida.
+      const chegaram = primeira ? 0 : recentes.filter((m) => m.direcao === 'RECEBIDA' && !conhecidas.has(m.id)).length;
       this.mensagens.set(comBuraco ? recentes : this.mesclar(recentes));
+      if (chegaram > 0) this.marcarLida(chegaram);
       if (primeira || comBuraco) this.temMais.set(recentes.length === LIMITE);
       if (this.erroDeCarga) {
         this.erro.set(''); // o aviso de envio (409/429) não some sozinho com a próxima busca
