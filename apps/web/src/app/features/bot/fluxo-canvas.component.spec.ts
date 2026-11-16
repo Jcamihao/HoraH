@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FLUXO_PADRAO, validarFluxo, type Fluxo, type NoFluxo } from '@hora-h/shared';
+import { FLUXO_PADRAO, LIMITE_NOS_FLUXO, validarFluxo, type Fluxo, type NoFluxo } from '@hora-h/shared';
 import { FluxoCanvasComponent } from './fluxo-canvas.component';
 
 function fluxoBase(): Fluxo {
@@ -535,5 +535,106 @@ describe('FluxoCanvasComponent', () => {
     evento('pointerdown', alvo, c.x, c.y);
     evento('pointerup', alvo, c.x, c.y);
     expect(fixture.componentInstance['ligando']()).toBeNull();
+  });
+
+  describe('atendente', () => {
+    /** Padrão + nó atendente ligado pela opção 3 do menu. */
+    function comAtendente(): Fluxo {
+      const f = fluxoBase();
+      (f.nos[0] as Extract<NoFluxo, { tipo: 'menu' }>).opcoes.push({ rotulo: 'Falar com alguém', destino: 'at' });
+      f.nos.push({ id: 'at', tipo: 'atendente', x: 500, y: 40, texto: 'Vou chamar alguém.' });
+      return f;
+    }
+    const cartaoDe = (texto: string): HTMLElement => cartoes().find((c) => c.textContent?.includes(texto)) as HTMLElement;
+
+    it('o cartão do atendente tem classe própria, selo "Pede atendente" e nenhum ponto de saída', () => {
+      montar(comAtendente());
+      const c = cartaoDe('Vou chamar alguém.');
+      expect(c.classList).toContain('cartao--atendente');
+      expect(c.textContent).toContain('Atendente');
+      expect(c.querySelector('.selo')?.textContent?.trim()).toBe('Pede atendente');
+      // Saídas: uma por opção do menu (3 opções na base + 1 nova = 3), nenhuma do atendente.
+      expect(saidas().length).toBe(3);
+      expect(saidas().every((s) => !s.getAttribute('aria-label')?.includes('atendente'))).toBeTrue();
+    });
+
+    it('o rótulo acessível diz que o bot fica calado', () => {
+      montar(comAtendente());
+      expect(cartaoDe('Vou chamar alguém.').getAttribute('aria-label')).toContain('O bot fica calado e a equipe é avisada.');
+    });
+
+    it('"Atendente" fica ligado quando não existe e desligado com o motivo visível quando já existe', () => {
+      montar(fluxoBase());
+      const botaoAt = (): HTMLButtonElement => Array.from(elemento().querySelectorAll<HTMLButtonElement>('.barra button')).find((b) => b.textContent?.trim() === 'Atendente')!;
+      expect(botaoAt().disabled).toBeFalse();
+      expect(elemento().querySelector('.motivo-add')).toBeNull();
+      fixture.componentRef.setInput('fluxo', comAtendente());
+      fixture.detectChanges();
+      expect(botaoAt().disabled).toBeTrue();
+      expect(elemento().querySelector('.motivo-add')?.textContent?.trim()).toBe('O fluxo já tem um bloco de atendente.');
+    });
+
+    /** Menu com a opção 2 livre e o atendente solto no canvas. */
+    function comOpcaoLivreEAtendente(): Fluxo {
+      const f = fluxoComOpcaoLivre();
+      f.nos.push({ id: 'at', tipo: 'atendente', x: 500, y: 40, texto: 'Vou chamar alguém.' });
+      return f;
+    }
+    const destinoDaOpcao2 = (): string => (alterados[0].nos[0] as Extract<NoFluxo, { tipo: 'menu' }>).opcoes[1].destino;
+
+    it('ligar com o mouse: a saída do menu pode apontar para o atendente', () => {
+      montar(comOpcaoLivreEAtendente());
+      const saida = saidas()[1];
+      evento('pointerdown', saida, centro(saida).x, centro(saida).y);
+      evento('pointerup', saida, centro(saida).x, centro(saida).y);
+      const alvo = cartaoDe('Vou chamar alguém.');
+      const c = corpo(alvo);
+      evento('pointerdown', alvo, c.x, c.y);
+      evento('pointerup', alvo, c.x, c.y);
+      expect(destinoDaOpcao2()).toBe('at');
+    });
+
+    it('ligar com o teclado: Enter na saída e Enter no cartão do atendente', () => {
+      montar(comOpcaoLivreEAtendente());
+      tecla(saidas()[1], 'Enter');
+      tecla(cartaoDe('Vou chamar alguém.'), 'Enter');
+      expect(destinoDaOpcao2()).toBe('at');
+    });
+
+    it('Delete e Backspace removem o atendente e limpam a opção que apontava para ele', () => {
+      for (const key of ['Delete', 'Backspace']) {
+        montar(comAtendente());
+        tecla(cartaoDe('Vou chamar alguém.'), key);
+        expect(alterados.length).toBe(1);
+        expect(alterados[0].nos.map((n) => n.id)).not.toContain('at');
+        expect((alterados[0].nos[0] as Extract<NoFluxo, { tipo: 'menu' }>).opcoes[2].destino).toBe('');
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('arrastar pelo cabeçalho move o atendente', () => {
+      montar(comAtendente());
+      const card = cartaoDe('Vou chamar alguém.');
+      const cab = card.querySelector('.cartao__cab')!;
+      const p = cabecalho(card);
+      evento('pointerdown', cab, p.x, p.y);
+      evento('pointermove', cab, p.x + 30, p.y + 20);
+      evento('pointerup', cab, p.x + 30, p.y + 20);
+      const no = alterados[0].nos.find((n) => n.id === 'at')!;
+      expect(no.x).toBe(530);
+      expect(no.y).toBe(60);
+    });
+
+    it('com o fluxo cheio e o atendente já existente, o motivo continua visível', () => {
+      const f = comAtendente();
+      while (f.nos.length < LIMITE_NOS_FLUXO) f.nos.push({ id: `m-${f.nos.length}`, tipo: 'mensagem', x: 0, y: 0, texto: 'x', destino: null });
+      montar(f);
+      expect(elemento().querySelector('.motivo-add')?.textContent?.trim()).toBe('O fluxo já tem um bloco de atendente.');
+    });
+
+    it('o padrão não tem cartão de atendente', () => {
+      montar(fluxoBase());
+      expect(elemento().querySelector('.cartao--atendente')).toBeNull();
+    });
   });
 });

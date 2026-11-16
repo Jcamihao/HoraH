@@ -158,3 +158,20 @@ describe('fluxo-layout: interação', () => {
     ]);
   });
 });
+
+describe('fluxo-layout: atendente', () => {
+  const atendente: NoFluxo = { id: 'at', tipo: 'atendente', x: 100, y: 50, texto: 'Chamando' };
+  const mensagem: NoFluxo = { id: 'msg', tipo: 'mensagem', x: 0, y: 0, texto: 'Oi', destino: 'at' };
+
+  it('cartão do atendente tem as mesmas dimensões do bloco pronto (cabeçalho + corpo fixo)', () => {
+    expect(tamanhoDoCartao(atendente)).toEqual(tamanhoDoCartao({ id: 'a', tipo: 'agendar', x: 0, y: 0, textos: {} }));
+    expect(tamanhoDoCartao(atendente).largura).toBe(LARGURA_CARTAO);
+  });
+
+  it('não tem nenhum ponto de saída nem aresta saindo dele', () => {
+    expect(saidasDoNo(atendente)).toEqual([]);
+    const f = [mensagem, atendente];
+    expect(ligacoesDoFluxo(f).filter((l) => l.origemId === 'at')).toEqual([]);
+    expect(ligacoesDoFluxo(f)).toEqual([jasmine.objectContaining({ origemId: 'msg', destinoId: 'at' })]);
+  });
+});

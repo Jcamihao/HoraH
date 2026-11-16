@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FLUXO_PADRAO, type Fluxo } from '@hora-h/shared';
+import { FLUXO_PADRAO, LIMITE_NOS_FLUXO, type Fluxo } from '@hora-h/shared';
 import { FluxoListaComponent } from './fluxo-lista.component';
 
 describe('FluxoListaComponent', () => {
@@ -84,5 +84,49 @@ describe('FluxoListaComponent', () => {
     expect(resumo.startsWith('primeira linha x')).toBeTrue();
     expect(resumo.endsWith('…')).toBeTrue();
     expect(resumo.length).toBeLessThanOrEqual(61);
+  });
+
+  describe('atendente', () => {
+    function comAtendente(): Fluxo {
+      const f = structuredClone(FLUXO_PADRAO);
+      f.nos.push({ id: 'at', tipo: 'atendente', x: 0, y: 0, texto: 'Vou chamar alguém.' });
+      return f;
+    }
+
+    it('a etapa do atendente tem selo "Pede atendente" e o rótulo do tipo', () => {
+      montar(comAtendente());
+      const etapa = etapas()[3];
+      expect(etapa.textContent).toContain('Falar com atendente');
+      expect(etapa.querySelector('.selo')?.textContent?.trim()).toBe('Pede atendente');
+      expect(etapa.classList).toContain('etapa--atendente');
+    });
+
+    it('etapas comuns não têm selo', () => {
+      montar(structuredClone(FLUXO_PADRAO));
+      expect(elemento().querySelector('.selo')).toBeNull();
+    });
+
+    it('"Atendente" fica ligado no fluxo padrão e tocar emite o tipo', () => {
+      montar(structuredClone(FLUXO_PADRAO));
+      expect(botaoAdicionar('Atendente').disabled).toBeFalse();
+      const emitidos: string[] = [];
+      fixture.componentInstance.adicionar.subscribe((t) => emitidos.push(t));
+      botaoAdicionar('Atendente').click();
+      expect(emitidos).toEqual(['atendente']);
+    });
+
+    it('com o fluxo cheio aparece só o limite, não o motivo do atendente', () => {
+      const f = comAtendente();
+      while (f.nos.length < LIMITE_NOS_FLUXO) f.nos.push({ id: `m-${f.nos.length}`, tipo: 'mensagem', x: 0, y: 0, texto: 'x', destino: null });
+      montar(f);
+      expect(elemento().textContent).toContain('Limite de');
+      expect(elemento().textContent).not.toContain('O fluxo já tem um bloco de atendente.');
+    });
+
+    it('com atendente no fluxo fica desligado e o motivo aparece na tela', () => {
+      montar(comAtendente());
+      expect(botaoAdicionar('Atendente').disabled).toBeTrue();
+      expect(elemento().textContent).toContain('O fluxo já tem um bloco de atendente.');
+    });
   });
 });

@@ -1,5 +1,15 @@
 import { FLUXO_PADRAO, type Fluxo, type NoFluxo } from '@hora-h/shared';
-import { MARCADOR_AGENDAR, MARCADOR_MEUS, NAO_ENTENDI, interpolar, iniciar, responder, type EstadoSimulador } from './fluxo-simulador';
+import {
+  MARCADOR_AGENDAR,
+  MARCADOR_ATENDENTE,
+  MARCADOR_MEUS,
+  NAO_ENTENDI,
+  interpolar,
+  interpolarSalao,
+  iniciar,
+  responder,
+  type EstadoSimulador,
+} from './fluxo-simulador';
 
 const SALAO = 'Salão da Ana';
 
@@ -162,5 +172,66 @@ describe('fluxo-simulador', () => {
       expect(r.estado.no).toBe('menu-inicio');
       expect(r.baloes[1].texto).toContain('Oi');
     });
+  });
+});
+
+/** Padrão + opção 3 leva direto ao atendente; opção 4 passa por uma mensagem antes do atendente. */
+function fluxoComAtendente(): Fluxo {
+  const f = structuredClone(FLUXO_PADRAO);
+  const menu = f.nos[0] as Extract<NoFluxo, { tipo: 'menu' }>;
+  menu.opcoes.push({ rotulo: 'Falar com alguém', destino: 'at' }, { rotulo: 'Pedir ajuda', destino: 'msg-antes' });
+  f.nos.push(
+    { id: 'at', tipo: 'atendente', x: 0, y: 0, texto: 'Certo, {salao}! Vou chamar {nome}.' },
+    { id: 'msg-antes', tipo: 'mensagem', x: 0, y: 0, texto: 'Já aviso a equipe.', destino: 'at' },
+  );
+  return f;
+}
+
+describe('fluxo-simulador: atendente', () => {
+  it('interpolarSalao troca só {salao}; as demais variáveis viram vazio', () => {
+    expect(interpolarSalao('Oi {salao}, {nome} {quando}', SALAO)).toBe('Oi Salão da Ana,  ');
+  });
+
+  it('opção que leva ao atendente mostra o texto (só {salao}) e a linha de silêncio', () => {
+    const r = responder(estadoDe(fluxoComAtendente()), '3');
+    expect(r.baloes[1].texto).toBe(`Certo, Salão da Ana! Vou chamar .\n\n${MARCADOR_ATENDENTE}`);
+    expect(r.estado.calado).toBeTrue();
+  });
+
+  it('menu → mensagem → atendente sai numa só resposta do bot, sem menu no fim', () => {
+    const r = responder(estadoDe(fluxoComAtendente()), '4');
+    expect(r.baloes.length).toBe(2);
+    expect(r.baloes[1].texto).toBe(`Já aviso a equipe.\n\nCerto, Salão da Ana! Vou chamar .\n\n${MARCADOR_ATENDENTE}`);
+    expect(r.baloes[1].texto).not.toContain('Responda com o número');
+  });
+
+  it('depois do atendente o bot fica calado: mensagens do cliente só aparecem, sem resposta', () => {
+    const r1 = responder(estadoDe(fluxoComAtendente()), '3');
+    const r2 = responder(r1.estado, '1');
+    const r3 = responder(r2.estado, 'menu');
+    expect(r2.baloes).toEqual([{ de: 'cliente', texto: '1' }]);
+    expect(r3.baloes).toEqual([{ de: 'cliente', texto: 'menu' }]);
+    expect(r3.estado.calado).toBeTrue();
+  });
+
+  it('calado: 0, voltar, início e recomeçar também não respondem', () => {
+    let e = responder(estadoDe(fluxoComAtendente()), '3').estado;
+    for (const entrada of ['0', 'voltar', 'Início', 'recomecar', 'comecar', 'foo']) {
+      const r = responder(e, entrada);
+      expect(r.baloes).toEqual([{ de: 'cliente', texto: entrada }]);
+      e = r.estado;
+      expect(e.calado).toBeTrue();
+    }
+  });
+
+  it('recomeçar (iniciar de novo) tira o silêncio e volta ao menu', () => {
+    const r = iniciar(fluxoComAtendente(), SALAO);
+    expect(r.estado.calado).toBeFalse();
+    expect(responder(r.estado, '1').baloes[1].texto.startsWith(MARCADOR_AGENDAR)).toBeTrue();
+  });
+
+  it('fluxo padrão nunca fica calado', () => {
+    expect(iniciar(structuredClone(FLUXO_PADRAO), SALAO).estado.calado).toBeFalse();
+    expect(responder(estadoDe(structuredClone(FLUXO_PADRAO)), '9').estado.calado).toBeFalse();
   });
 });

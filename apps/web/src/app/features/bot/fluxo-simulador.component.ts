@@ -39,6 +39,20 @@ import { type Balao, type EstadoSimulador, iniciar, responder } from './fluxo-si
     .envio { display: flex; gap: 8px; }
     .envio .input { flex: 1; min-width: 0; min-height: var(--tap); }
     .envio .btn { min-height: var(--tap); }
+    .calado {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 0 0 12px;
+      padding: 8px 12px;
+      border-radius: var(--r-md);
+      background: var(--wait-bg);
+      box-shadow: inset 3px 0 0 var(--wait);
+      font-size: var(--fs-small);
+    }
+    .calado .btn { min-height: var(--tap); }
   `,
   template: `
     <div class="cab">
@@ -60,6 +74,12 @@ import { type Balao, type EstadoSimulador, iniciar, responder } from './fluxo-si
           </div>
         }
       </div>
+      @if (calado()) {
+        <div class="calado" role="status">
+          <span>O bot está calado para este cliente: a equipe foi avisada. Mensagens seguintes não recebem resposta.</span>
+          <button type="button" class="btn" (click)="recomecar()">Recomeçar</button>
+        </div>
+      }
       <form class="envio" (submit)="enviar($event)">
         <input class="input" type="text" aria-label="Mensagem de teste" placeholder="Escreva como o cliente" [value]="texto()" (input)="digitar($event)" />
         <button type="submit" class="btn btn--filled" [disabled]="!texto().trim()">Enviar</button>
@@ -75,6 +95,8 @@ export class FluxoSimuladorComponent implements OnInit {
   readonly aberto = signal(typeof matchMedia === 'function' ? matchMedia('(min-width: 960px)').matches : true);
   protected readonly baloes = signal<Balao[]>([]);
   protected readonly texto = signal('');
+  /** Bot calado (passou pelo atendente): mostra o aviso com o botão para recomeçar. */
+  protected readonly calado = signal(false);
   private estado: EstadoSimulador | null = null;
 
   ngOnInit(): void {
@@ -85,6 +107,7 @@ export class FluxoSimuladorComponent implements OnInit {
     const r = iniciar(this.fluxo(), this.salao());
     this.estado = r.estado;
     this.baloes.set(r.baloes);
+    this.calado.set(r.estado.calado);
     this.texto.set('');
   }
 
@@ -101,6 +124,7 @@ export class FluxoSimuladorComponent implements OnInit {
     const r = responder({ ...base, fluxo: this.fluxo(), salao: this.salao() }, entrada);
     this.estado = r.estado;
     this.baloes.update((atuais) => [...atuais, ...r.baloes]);
+    this.calado.set(r.estado.calado);
     this.texto.set('');
   }
 }

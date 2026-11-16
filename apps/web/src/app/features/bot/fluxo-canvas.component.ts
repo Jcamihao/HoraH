@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
 import { LIMITE_NOS_FLUXO, type Fluxo, type NoFluxo, type TipoNo } from '@hora-h/shared';
 import { IconComponent, type IconeNome } from '../../shared/icon.component';
-import { ROTULO_TIPO_NO, desligar, errosDoNo, ligar, moverNo, removerNo, resumoNo } from './fluxo-editor';
+import { ROTULO_TIPO_NO, desligar, errosDoNo, ligar, moverNo, motivoSemAtendente, removerNo, resumoNo } from './fluxo-editor';
 import {
   ALTURA_CABECALHO_CARTAO,
   ALTURA_OPCAO_CARTAO,
@@ -24,6 +24,7 @@ const ROTULO_ADICIONAR: { tipo: TipoNo; rotulo: string }[] = [
   { tipo: 'mensagem', rotulo: 'Mensagem' },
   { tipo: 'agendar', rotulo: 'Agendar' },
   { tipo: 'meus', rotulo: 'Meus agendamentos' },
+  { tipo: 'atendente', rotulo: 'Atendente' },
 ];
 
 /** Gesto em andamento: arrastar um cartão (pelo cabeçalho) ou puxar uma saída. */
@@ -50,6 +51,7 @@ interface CartaoVm {
   opcoes: { rotulo: string; ligada: boolean }[];
   inicio: boolean;
   bloco: boolean;
+  atendente: boolean;
   erro: string;
   aviso: string;
   selecionado: boolean;
@@ -111,6 +113,7 @@ function capturar(evento: PointerEvent): void {
     .dica { margin: 0; padding: 8px var(--gutter) 0; color: var(--ink-2); font-size: var(--fs-small); }
     .aviso { margin: 0; padding: 4px var(--gutter) 0; color: var(--ink); font-size: var(--fs-small); font-weight: 600; }
     .motivo { margin: 0; padding: 4px var(--gutter) 0; color: var(--bad); font-size: var(--fs-small); }
+    .motivo-add { margin: 0; padding: 8px var(--gutter) 0; color: var(--ink-2); font-size: var(--fs-caption); }
     .area {
       position: relative;
       height: min(72vh, 720px);
@@ -150,6 +153,7 @@ function capturar(evento: PointerEvent): void {
     .cartao:focus-visible,
     .cartao--selecionado { outline: 2px solid var(--tint); outline-offset: 2px; }
     .cartao--bloco { background: var(--tint-bg); }
+    .cartao--atendente { background: var(--wait-bg); box-shadow: var(--shadow-card), inset 3px 0 0 var(--wait); }
     .cartao--erro { box-shadow: var(--shadow-card), inset 0 0 0 2px var(--bad); }
     .cartao--alvo { outline: 2px dashed var(--tint); outline-offset: 3px; }
     .cartao__cab {
@@ -237,6 +241,7 @@ function capturar(evento: PointerEvent): void {
         <button type="button" class="btn" [disabled]="op.bloqueado" (click)="adicionar.emit(op.tipo)">{{ op.rotulo }}</button>
       }
     </div>
+    @if (motivoAtendente(); as motivo) { <p class="motivo-add">{{ motivo }}</p> }
     <p class="dica">{{ dica() }}</p>
     @if (aviso()) { <p class="aviso" role="status">{{ aviso() }}</p> }
     @if (motivoSelecionado()) { <p class="motivo" role="status">Erro neste nó: {{ motivoSelecionado() }}</p> }
@@ -281,6 +286,7 @@ function capturar(evento: PointerEvent): void {
             role="button"
             tabindex="0"
             [class.cartao--bloco]="c.bloco"
+            [class.cartao--atendente]="c.atendente"
             [class.cartao--erro]="!!c.erro"
             [class.cartao--selecionado]="c.selecionado"
             [class.cartao--alvo]="c.alvo"
@@ -301,6 +307,7 @@ function capturar(evento: PointerEvent): void {
                 @if (c.icone) { <hh-icon [nome]="c.icone" /> }
                 <span class="kicker">{{ c.tipo }}</span>
                 @if (c.inicio) { <span class="selo selo--ok">Início</span> }
+                @if (c.atendente) { <span class="selo selo--aviso">Pede atendente</span> }
                 @if (c.aviso) { <span class="selo selo--aviso">Inacessível</span> }
               </span>
               <span class="cartao__titulo">{{ c.titulo }}</span>
@@ -407,6 +414,7 @@ export class FluxoCanvasComponent {
           corpo: '',
           opcoes: no.opcoes.map((op) => ({ rotulo: nomeCurto(no, no.opcoes.indexOf(op)), ligada: ids.has(op.destino) })),
           bloco: false,
+          atendente: false,
           rotuloAcessivel: `Menu${base.inicio ? ', início' : ''}: ${titulo}.${erro ? ` Erro: ${erro}.` : ''}${aviso ? ` ${aviso}` : ''}`,
         };
       }
@@ -420,7 +428,23 @@ export class FluxoCanvasComponent {
           corpo,
           opcoes: [],
           bloco: false,
+          atendente: false,
           rotuloAcessivel: `Mensagem${base.inicio ? ', início' : ''}: ${titulo}. ${corpo}${erro ? ` Erro: ${erro}.` : ''}${aviso ? ` ${aviso}` : ''}`,
+        };
+      }
+      if (no.tipo === 'atendente') {
+        const titulo = resumoNo(no);
+        return {
+          ...base,
+          icone: 'users',
+          // Curto de propósito: o selo "Pede atendente" divide a linha e o rótulo longo era cortado.
+          tipo: 'Atendente',
+          titulo,
+          corpo: 'O bot fica calado e a equipe é avisada.',
+          opcoes: [],
+          bloco: false,
+          atendente: true,
+          rotuloAcessivel: `Falar com atendente${base.inicio ? ', início' : ''}: ${titulo}. O bot fica calado e a equipe é avisada.${erro ? ` Erro: ${erro}.` : ''}${aviso ? ` ${aviso}` : ''}`,
         };
       }
       const icone: IconeNome = no.tipo === 'agendar' ? 'calendar' : 'person';
@@ -432,6 +456,7 @@ export class FluxoCanvasComponent {
         corpo,
         opcoes: [],
         bloco: true,
+        atendente: false,
         rotuloAcessivel: `${ROTULO_TIPO_NO[no.tipo]}, bloco pronto. ${corpo}${erro ? ` Erro: ${erro}.` : ''}${aviso ? ` ${aviso}` : ''}`,
       };
     });
@@ -501,10 +526,13 @@ export class FluxoCanvasComponent {
     const nos = this.fluxo().nos;
     const cheio = nos.length >= LIMITE_NOS_FLUXO;
     return ROTULO_ADICIONAR.map((op) => {
-      const jaExiste = (op.tipo === 'agendar' || op.tipo === 'meus') && nos.some((n) => n.tipo === op.tipo);
+      const jaExiste = (op.tipo === 'agendar' || op.tipo === 'meus' || op.tipo === 'atendente') && nos.some((n) => n.tipo === op.tipo);
       return { ...op, bloqueado: cheio || jaExiste };
     });
   });
+
+  /** Motivo visível quando "Atendente" está desligado (não só no tooltip). Aparece mesmo com o fluxo cheio: aqui não há outra mensagem de limite. */
+  protected readonly motivoAtendente = computed(() => motivoSemAtendente(this.fluxo()));
 
   // ------------------------------------------------------------ ponteiro
 

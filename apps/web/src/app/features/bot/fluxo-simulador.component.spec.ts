@@ -111,4 +111,47 @@ describe('FluxoSimuladorComponent', () => {
     expect(baloes()[2]).toContain('<b>oi</b>');
     expect(elemento().querySelector('b')).toBeNull();
   });
+
+  describe('atendente', () => {
+    function comAtendente(): Fluxo {
+      const f = structuredClone(FLUXO_PADRAO);
+      (f.nos[0] as Extract<NoFluxo, { tipo: 'menu' }>).opcoes.push({ rotulo: 'Falar com alguém', destino: 'at' });
+      f.nos.push({ id: 'at', tipo: 'atendente', x: 0, y: 0, texto: 'Vou chamar alguém do {salao}.' });
+      return f;
+    }
+    const aviso = (): HTMLElement | null => elemento().querySelector('.calado');
+
+    it('mostra o texto do atendente e a linha de silêncio, e não mostra mais menu', () => {
+      montar(comAtendente());
+      enviar('3');
+      expect(baloes()[2]).toContain('Vou chamar alguém do Salão da Ana.');
+      expect(baloes()[2]).toContain('[atendente: o bot fica calado e a equipe é avisada]');
+      expect(baloes()[2]).not.toContain('1) Agendar');
+    });
+
+    it('avisa que o bot está calado; mensagem seguinte não tem resposta', () => {
+      montar(comAtendente());
+      enviar('3');
+      expect(aviso()).not.toBeNull();
+      enviar('1');
+      expect(baloes().length).toBe(4);
+      expect(baloes()[3]).toBe('1');
+    });
+
+    it('Recomeçar do aviso tira o silêncio e volta ao menu', () => {
+      montar(comAtendente());
+      enviar('3');
+      aviso()!.querySelector('button')!.click();
+      fixture.detectChanges();
+      expect(aviso()).toBeNull();
+      expect(baloes().length).toBe(1);
+      expect(baloes()[0]).toContain('1) Agendar');
+    });
+
+    it('sem atendente no caminho, nenhum aviso de silêncio', () => {
+      montar(structuredClone(FLUXO_PADRAO));
+      enviar('1');
+      expect(aviso()).toBeNull();
+    });
+  });
 });

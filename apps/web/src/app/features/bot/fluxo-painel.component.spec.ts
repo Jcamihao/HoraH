@@ -431,4 +431,79 @@ describe('FluxoPainelComponent', () => {
       expect(textos.some((t) => t.includes('frases do bloco Agendar'))).toBeTrue();
     });
   });
+
+  describe('atendente', () => {
+    function comAtendente(texto = 'Vou chamar alguém do {salao}.'): Fluxo {
+      const f = structuredClone(FLUXO_PADRAO);
+      f.nos.push({ id: 'at', tipo: 'atendente', x: 0, y: 0, texto });
+      return f;
+    }
+
+    it('edita só o texto e emite o fluxo com o texto novo', () => {
+      montar(comAtendente(), 'at');
+      digitar('#painel-texto', 'Chamando alguém.');
+      expect(emitidos.length).toBe(1);
+      expect(emitidos[0].nos.find((n) => n.id === 'at')).toEqual(jasmine.objectContaining({ tipo: 'atendente', texto: 'Chamando alguém.' }));
+    });
+
+    it('o cabeçalho do grupo é "Mensagem do atendente"', () => {
+      montar(comAtendente(), 'at');
+      expect(elemento().textContent).toContain('Mensagem do atendente');
+    });
+
+    it('tem o contador de caracteres e a dica do que acontece', () => {
+      montar(comAtendente('Oi'), 'at');
+      expect(elemento().textContent).toContain('2/800');
+      expect(elemento().textContent).toContain('O bot manda este texto, fica calado para esse cliente e a equipe é avisada.');
+    });
+
+    it('o único botão de variável é {salao}', () => {
+      montar(comAtendente(), 'at');
+      const vars = Array.from(elemento().querySelectorAll('.vars button')).map((b) => b.textContent?.trim());
+      expect(vars).toEqual(['{salao}']);
+    });
+
+    it('inserir {salao} põe a variável no texto', () => {
+      montar(comAtendente('Oi'), 'at');
+      const area = campo('#painel-texto') as HTMLTextAreaElement;
+      area.value = 'Oi';
+      area.setSelectionRange(2, 2);
+      (elemento().querySelector('.vars button') as HTMLButtonElement).click();
+      expect((emitidos.at(-1)!.nos.find((n) => n.id === 'at') as { texto: string }).texto).toBe('Oi{salao}');
+    });
+
+    it('inserir {salao} troca o trecho selecionado e deixa o cursor depois da variável', () => {
+      montar(comAtendente('Oi XX fim'), 'at');
+      const area = campo('#painel-texto') as HTMLTextAreaElement;
+      area.value = 'Oi XX fim';
+      area.setSelectionRange(3, 5);
+      (elemento().querySelector('.vars button') as HTMLButtonElement).click();
+      expect((emitidos.at(-1)!.nos.find((n) => n.id === 'at') as { texto: string }).texto).toBe('Oi {salao} fim');
+      expect(area.selectionStart).toBe(10);
+      expect(area.selectionEnd).toBe(10);
+    });
+
+    it('o aviso lista só as variáveis que não saem, sem repetir e sem {salao}', () => {
+      montar(comAtendente('{salao} {nome} {quando} {nome}'), 'at');
+      const aviso = Array.from(elemento().querySelectorAll('.contador')).map((e) => e.textContent?.trim()).find((t) => t?.startsWith('Só'));
+      expect(aviso).toBe('Só {salao} sai neste texto. Vira vazio: {nome}, {quando}');
+    });
+
+    it('sem outra variável não há aviso', () => {
+      montar(comAtendente('Oi {salao}'), 'at');
+      expect(elemento().textContent).not.toContain('Vira vazio');
+    });
+
+    it('avisa quando o texto usa outra variável (vira vazio no bot)', () => {
+      montar(comAtendente('Oi {nome}, bem-vinda ao {salao}'), 'at');
+      expect(elemento().textContent).toContain('Só {salao} sai neste texto. Vira vazio: {nome}');
+    });
+
+    it('não tem "Definir como início" nem opções de menu; pode ser removido', () => {
+      montar(comAtendente(), 'at');
+      expect(botao('Definir como início')).toBeUndefined();
+      expect(elemento().querySelector('select')).toBeNull();
+      expect(botao('Remover etapa').disabled).toBeFalse();
+    });
+  });
 });
